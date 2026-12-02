@@ -216,12 +216,15 @@ export const scopes: Scope[] = [
             'layout.learning',
             'projects.edit',
             'projects.policy',
+            'tasks.likes',
+            'tasks.copy',
         ],
         features: [
             'Models, hooks & route keys',
             'Relationships',
             'JSON & encrypted columns, enums',
             'Migrations, factories, seeders',
+            'first_or_create, counters, replicate & row locks',
         ],
     },
     {

@@ -10,12 +10,12 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::actions;
-use crate::events::TaskChanged;
+use crate::events::{CommentLikesChanged, TaskChanged};
 use crate::http::handlers::dashboard::describe_activity;
 use crate::http::handlers::projects;
 use crate::models::{
-    Activity, ChecklistItem, Comment, CommentEntry, MemberRole, Membership, Priority, Project, Task, TaskPolicy,
-    TaskStatus, User,
+    Activity, ChecklistItem, Comment, CommentEntry, CommentLike, MemberRole, Membership, Priority, Project, Task,
+    TaskPolicy, TaskStatus, User,
 };
 use crate::workflows::{checks, decision};
 
@@ -137,6 +137,7 @@ pub async fn show(
     head::merge(Head::new().title(&task.title));
 
     let task_id = task.id;
+    let user_id = user.id;
     let subject = task.clone();
     let channel = Channel::private(format!("tasks.{}", task.id))?;
 
@@ -186,6 +187,8 @@ pub async fn show(
             comments_total => inertia::lazy(async move || {
                 Comment::query().filter(Comment::task_id.eq(task_id)).count().await
             }),
+            likes => inertia::lazy(async move || likes_on(task_id, user_id).await)
+                .live(inertia::on_channel::<CommentLikesChanged>(channel.clone())),
             activity => inertia::defer(async move || {
                 let activities = Activity::query()
                     .filter(Activity::subject.is(&subject))
@@ -218,6 +221,35 @@ async fn comments_before(task_id: i64, before: Option<i64>) -> laravel::Result<V
         .iter()
         .rev()
         .map(|comment| comment.entry(&comment.user))
+        .collect())
+}
+
+#[derive(Serialize)]
+struct Likes {
+    comment_id: i64,
+    count: i64,
+    mine: bool,
+}
+
+async fn likes_on(task_id: i64, user_id: i64) -> laravel::Result<Vec<Likes>> {
+    let liked = Comment::query()
+        .filter(Comment::task_id.eq(task_id) & Comment::likes_count.gt(0))
+        .get()
+        .await?;
+
+    let mine = CommentLike::query()
+        .filter(CommentLike::user_id.eq(user_id))
+        .filter(CommentLike::comment_id.is_in(liked.iter().map(|comment| comment.id)))
+        .pluck(CommentLike::comment_id)
+        .await?;
+
+    Ok(liked
+        .iter()
+        .map(|comment| Likes {
+            comment_id: comment.id,
+            count: comment.likes_count,
+            mine: mine.contains(&comment.id),
+        })
         .collect())
 }
 

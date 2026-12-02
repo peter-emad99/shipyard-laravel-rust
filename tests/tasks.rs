@@ -1,9 +1,9 @@
 use app::events::{CommentPosted, TaskChanged, TaskCompleted};
 use app::features;
-use app::models::{Activity, Comment, MemberRole, Membership, Project, Task, TaskStatus, User};
+use app::models::{Activity, ChecklistItem, Comment, MemberRole, Membership, Project, Task, TaskStatus, User};
 use app::workflows::{ReviewDecision, ReviewTask, decision};
 use laravel::http::client::Attachment;
-use laravel::model::{create, joined};
+use laravel::model::{create, joined, update};
 use laravel::testing::prelude::*;
 use laravel::{broadcast, event, feature, storage};
 
@@ -452,6 +452,66 @@ async fn attachments_may_be_text_but_not_disguised_binaries(app: Application) ->
     }
 
     assert_eq!(task.attachments().count().await?, 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn liking_a_comment_twice_counts_once(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+    let comment = create!(Comment {
+        task: &task,
+        user: &owner,
+        body: "First!"
+    })
+    .await?;
+    let url = format!("/comments/{}/like", comment.id);
+
+    app.post(&url).acting_as(&owner).await.assert_redirect();
+    app.post(&url).acting_as(&owner).await.assert_redirect();
+
+    app.get(format!("/tasks/{}", task.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("likes.0.count", 1)
+        .equals("likes.0.mine", true);
+
+    app.delete(&url).acting_as(&owner).await.assert_redirect();
+    app.delete(&url).acting_as(&owner).await.assert_redirect();
+
+    assert_eq!(Comment::find_or_fail(comment.id).await?.likes_count, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_copy_starts_over_with_the_same_checklist(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let mut task = task_for(&owner).await?;
+    update!(task {
+        status: TaskStatus::Done,
+        completed_at: laravel::now()
+    })
+    .await?;
+    task.checklist()
+        .create_many([ChecklistItem::create().title("Draft").done(true)])
+        .await?;
+
+    app.post(format!("/tasks/{}/copies", task.id))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    let copy = Task::query().filter(Task::id.ne(task.id)).sole().await?;
+    let checklist = copy.checklist().get().await?;
+
+    assert_eq!(copy.title, "Copy of Write copy");
+    assert_eq!(copy.status, TaskStatus::Todo);
+    assert!(!copy.is_done());
+    assert_eq!(checklist.len(), 1);
+    assert!(!checklist[0].done);
 
     Ok(())
 }

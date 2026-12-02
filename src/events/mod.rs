@@ -66,6 +66,19 @@ pub struct ProjectChanged {
     pub summary: Option<String>,
 }
 
+/// Who liked a comment differs per viewer, so it only tells each page to fetch its own `likes`...
+#[derive(Event)]
+#[event(broadcast)]
+pub struct CommentLikesChanged {
+    pub task_id: i64,
+}
+
+impl Broadcast for CommentLikesChanged {
+    fn broadcast_on(&self) -> laravel::Result<Vec<Channel>> {
+        Ok(vec![Channel::private(format!("tasks.{}", self.task_id))?])
+    }
+}
+
 /// Carries the new value of the `stats` prop, so every open project page updates without asking the
 /// server. Everyone on the channel gets the same payload, and all members may see these numbers...
 #[derive(Event)]

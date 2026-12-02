@@ -1,6 +1,6 @@
-import { Deferred, Form, Link, router, useForm, WhenMounted } from '@inertiajs/react';
+import { Deferred, Form, Link, router, useForm, useProp, WhenMounted } from '@inertiajs/react';
 import { useEchoPresence } from '@laravel/echo-react';
-import { CheckCircle2, Download, Paperclip, RotateCcw, Trash2 } from 'lucide-react';
+import { CheckCircle2, Copy, Download, Paperclip, RotateCcw, ThumbsUp, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -34,6 +34,12 @@ interface Comment {
     when: string;
 }
 
+interface Likes {
+    comment_id: number;
+    count: number;
+    mine: boolean;
+}
+
 interface Props {
     task: Task;
     can: { update: boolean; delete: boolean; review: boolean };
@@ -45,6 +51,7 @@ interface Props {
     checklist?: ChecklistItem[];
     comments?: Comment[];
     comments_total?: number;
+    likes?: Likes[];
     activity?: ActivityEntry[];
 }
 
@@ -182,6 +189,20 @@ export default function Show({
                             <Attachments task={task} canUpload={can.update} />
                         </Panel>
                     </Explain>
+
+                    {can.update && (
+                        <Explain id="tasks.copy">
+                            <Button
+                                variant="outline"
+                                className="w-full"
+                                onClick={() =>
+                                    router.post(`/tasks/${task.id}/copies`, {}, { invalidateCacheTags: cacheTag.work })
+                                }
+                            >
+                                <Copy /> Duplicate task
+                            </Button>
+                        </Explain>
+                    )}
 
                     {can.delete && (
                         <ConfirmDialog
@@ -334,6 +355,7 @@ function Comments({ task, comments, total, me }: { task: Task; comments: Comment
                             </p>
                             <p className="text-sm whitespace-pre-wrap">{comment.body}</p>
                         </div>
+                        {comment.id > 0 && <LikeButton commentId={comment.id} />}
                         {comment.user.id === me.id && comment.id > 0 && (
                             <Button
                                 variant="ghost"
@@ -372,6 +394,39 @@ function Comments({ task, comments, total, me }: { task: Task; comments: Comment
 
             <CommentForm task={task} me={me} onType={() => notify.current?.()} />
         </div>
+    );
+}
+
+function LikeButton({ commentId }: { commentId: number }) {
+    const { value: likes = [] } = useProp<Likes[]>('likes');
+    const { count, mine } = likes.find((row) => row.comment_id === commentId) ?? { count: 0, mine: false };
+
+    const toggle = () =>
+        router.visit(`/comments/${commentId}/like`, {
+            method: mine ? 'delete' : 'post',
+            only: ['likes'],
+            preserveScroll: true,
+            preserveState: true,
+            async: true,
+            optimistic: (props) => ({
+                likes: [
+                    ...((props.likes as Likes[] | undefined) ?? []).filter((row) => row.comment_id !== commentId),
+                    { comment_id: commentId, count: count + (mine ? -1 : 1), mine: !mine },
+                ],
+            }),
+        });
+
+    return (
+        <Button
+            variant="ghost"
+            size="xs"
+            aria-pressed={mine}
+            aria-label={mine ? 'Unlike comment' : 'Like comment'}
+            className={cn('w-12 tabular-nums', mine && 'text-violet-700 dark:text-violet-300')}
+            onClick={toggle}
+        >
+            <ThumbsUp /> {count || ''}
+        </Button>
     );
 }
 

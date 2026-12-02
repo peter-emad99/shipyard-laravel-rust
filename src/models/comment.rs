@@ -12,6 +12,8 @@ pub struct Comment {
     pub task_id: i64,
     pub user_id: i64,
     pub body: String,
+    #[default]
+    pub likes_count: i64,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 

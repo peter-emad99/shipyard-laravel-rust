@@ -913,6 +913,48 @@ export const topics: Topic[] = [
         ],
     },
     {
+        id: 'tasks.likes',
+        title: 'Likes: find or create, counters and row locks',
+        area: 'Tasks',
+        page: '/tasks',
+        summary:
+            'A like is a row, found or created in one call. The unique index means two quick clicks can’t add two, and `found_or_created` says whether this request added it, so the counter only moves then. `likes_count += 1` becomes `likes_count = likes_count + 1` in SQL, so no update is lost. `lock_for_update` holds the comment’s row on MySQL and PostgreSQL; SQLite has no row locks, so `transaction_with_attempts` retries instead. Who liked what differs per viewer, so the broadcast only tells each page to fetch its own `likes` prop.',
+        laravel: [
+            'first_or_create',
+            'found_or_created',
+            '+= in update!',
+            'lock_for_update',
+            'transaction_with_attempts',
+        ],
+        inertia: ['Optimistic updates', 'Live props', 'useProp'],
+        docs: [
+            rust('models', 'finding-or-creating-models'),
+            rust('queries', 'pessimistic-locking'),
+            rust('database', 'retrying-concurrency-failures'),
+        ],
+        refs: [
+            { path: 'src/http/handlers/comment_likes.rs', anchor: 'pub async fn store(' },
+            { path: 'src/http/handlers/comment_likes.rs', anchor: 'async fn locked(' },
+            {
+                path: 'database/migrations/2026_12_02_000003_create_comment_likes_table.rs',
+                anchor: 'pub async fn migrate(',
+            },
+            { path: 'resources/js/pages/Tasks/Show.tsx', anchor: 'function LikeButton(' },
+        ],
+    },
+    {
+        id: 'tasks.copy',
+        title: 'Duplicating a task',
+        area: 'Tasks',
+        page: '/tasks',
+        summary:
+            '`..task.replicate()` copies a model’s columns into a new `create!`, without its ID and timestamps. Fields written before it win, so the copy is yours and back in “To do”, and `except` leaves out the completion date. The checklist is copied in the same transaction.',
+        laravel: ['replicate().except()', 'create_many', 'db::transaction'],
+        inertia: ['router.post'],
+        docs: [rust('models', 'replicating-models')],
+        refs: [{ path: 'src/http/handlers/task_copies.rs', anchor: 'pub async fn store(' }],
+    },
+    {
         id: 'tasks.attachments',
         title: 'File uploads & private downloads',
         area: 'Tasks',
@@ -1590,6 +1632,13 @@ export const featureMatrix: FeatureRow[] = [
         feature: 'Storage',
         how: 'Private attachments, public avatars, CSV exports',
         topics: ['tasks.attachments', 'profile.update', 'projects.export'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'first_or_create, counters, replicate & row locks',
+        how: 'Comment likes and duplicating a task',
+        topics: ['tasks.likes', 'tasks.copy'],
     },
     // Laravel: Async
     {

@@ -9,10 +9,10 @@ use laravel::routing::resource;
 use crate::features;
 use crate::http::handlers::auth::{email_verification, new_password, password_reset_link, registration, session};
 use crate::http::handlers::{
-    admin, api_tokens, dashboard, help, mail_previews, notifications, other_sessions, password, preferences, profile,
-    project_archives, project_board, project_exports, project_members, project_tasks, projects, read_notifications,
-    reports, search, task_approvals, task_attachments, task_checklists, task_comments, task_completions, task_reviews,
-    tasks, welcome,
+    admin, api_tokens, comment_likes, dashboard, help, mail_previews, notifications, other_sessions, password,
+    preferences, profile, project_archives, project_board, project_exports, project_members, project_tasks, projects,
+    read_notifications, reports, search, task_approvals, task_attachments, task_checklists, task_comments,
+    task_completions, task_copies, task_reviews, tasks, welcome,
 };
 use crate::http::middleware::{ensure_admin, remember_actor};
 
@@ -145,6 +145,9 @@ fn app_routes(route: &mut Router) {
                 .post("/tasks/{task}/comments", task_comments::store)
                 .middleware(Throttle::per_minute(10).bucket("comments"));
             route.delete("/comments/{comment}", task_comments::destroy);
+            route.post("/comments/{comment}/like", comment_likes::store);
+            route.delete("/comments/{comment}/like", comment_likes::destroy);
+            route.post("/tasks/{task}/copies", task_copies::store);
             route.post("/tasks/{task}/attachments", task_attachments::store);
             route.get("/attachments/{attachment}", task_attachments::show);
             route.delete("/attachments/{attachment}", task_attachments::destroy);
