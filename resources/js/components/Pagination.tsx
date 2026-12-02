@@ -15,10 +15,14 @@ export function Pagination({ paginator, only }: { paginator: Paginator<unknown>;
             <div className="flex flex-wrap gap-1">
                 {paginator.links.map((link, index) =>
                     link.url ? (
-                        <Button key={index} asChild size="sm" variant={link.active ? 'default' : 'outline'}>
-                            <PageLink href={link.url} only={only} preserveScroll preserveState>
-                                {decodeLabel(link.label)}
-                            </PageLink>
+                        <Button
+                            key={index}
+                            size="sm"
+                            variant={link.active ? 'default' : 'outline'}
+                            nativeButton={false}
+                            render={<PageLink href={link.url} only={only} preserveScroll preserveState />}
+                        >
+                            {decodeLabel(link.label)}
                         </Button>
                     ) : (
                         <Button key={index} size="sm" variant="ghost" disabled>

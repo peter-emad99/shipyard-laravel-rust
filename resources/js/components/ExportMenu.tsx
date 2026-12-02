@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -26,20 +27,20 @@ export function ExportMenu({ base }: { base: string }) {
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                {/* A fixed width, so the changing label doesn't move the buttons beside it. */}
-                <Button variant="outline" size="sm" className="w-32 tabular-nums" aria-live="polite">
-                    <Download /> {label(progress)}
-                </Button>
+            {/* A fixed width, so the changing label doesn't move the buttons beside it. */}
+            <DropdownMenuTrigger
+                render={<Button variant="outline" size="sm" className="w-32 tabular-nums" aria-live="polite" />}
+            >
+                <Download /> {label(progress)}
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                <DropdownMenuItem disabled={progress !== null} onSelect={exportCsv}>
-                    Email me a CSV
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
+                <DropdownMenuGroup>
+                    <DropdownMenuItem disabled={progress !== null} onClick={exportCsv}>
+                        Email me a CSV
+                    </DropdownMenuItem>
                     {/* A plain <a>: the response is a file, not a page. */}
-                    <a href={`${base}/tasks`}>Download JSON</a>
-                </DropdownMenuItem>
+                    <DropdownMenuItem render={<a href={`${base}/tasks`} />}>Download JSON</DropdownMenuItem>
+                </DropdownMenuGroup>
             </DropdownMenuContent>
         </DropdownMenu>
     );

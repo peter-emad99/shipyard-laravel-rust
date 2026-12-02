@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactElement, useState } from 'react';
 
 import {
     AlertDialog,
@@ -11,7 +11,6 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { buttonVariants } from '@/components/ui/button';
 
 export function ConfirmDialog({
     title,
@@ -27,13 +26,17 @@ export function ConfirmDialog({
     action?: string;
     onConfirm: () => void;
     /** The button that opens it. Leave it out to control `open` yourself. */
-    children?: ReactNode;
+    children?: ReactElement;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
 }) {
+    const [internalOpen, setInternalOpen] = useState(false);
+    const isOpen = open ?? internalOpen;
+    const setIsOpen = onOpenChange ?? setInternalOpen;
+
     return (
-        <AlertDialog open={open} onOpenChange={onOpenChange}>
-            {children && <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>}
+        <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
+            {children && <AlertDialogTrigger render={children} />}
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -41,7 +44,13 @@ export function ConfirmDialog({
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={onConfirm}>
+                    <AlertDialogAction
+                        variant="destructive"
+                        onClick={() => {
+                            setIsOpen(false);
+                            onConfirm();
+                        }}
+                    >
                         {action}
                     </AlertDialogAction>
                 </AlertDialogFooter>

@@ -82,10 +82,13 @@ export default function Show({ view, project, role, can, members, filters, tasks
                             <ExportMenu base={base} />
                         </Explain>
                         {can.update && (
-                            <Button asChild variant="outline" size="sm">
-                                <PageLink href={`${base}/edit`}>
-                                    <Pencil /> Edit
-                                </PageLink>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                nativeButton={false}
+                                render={<PageLink href={`${base}/edit`} />}
+                            >
+                                <Pencil /> Edit
                             </Button>
                         )}
                         {can.manage && (

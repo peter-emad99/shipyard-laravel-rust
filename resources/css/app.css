@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
 /* Served from our own origin with the CSS bundle: no third-party round trip before text settles. */
 @import '@fontsource-variable/instrument-sans';
 
@@ -137,10 +138,6 @@
     /* Reserve the scrollbar's space so short and long pages line up and switching between them doesn't nudge the layout sideways. */
     html {
         scrollbar-gutter: stable;
-    }
-    /* Radix also adds a margin for the scrollbar it hides. The gutter already keeps that space, so both would shift the page. */
-    html body[data-scroll-locked] {
-        margin-right: 0 !important;
     }
     /* Rows and cards move when their status changes. Without this, the browser scrolls to follow the one you clicked. */
     [data-slot='table-body'],

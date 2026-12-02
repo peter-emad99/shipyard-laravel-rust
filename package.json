@@ -16,6 +16,7 @@
         "check:fix": "vp check --fix"
     },
     "dependencies": {
+        "@base-ui/react": "^1.9.0",
         "@fontsource-variable/instrument-sans": "^5.3.0",
         "@inertiajs/react": "^3.11.0",
         "@inertiajs/vite": "^3.11.0",
@@ -30,7 +31,6 @@
         "laravel-echo": "^2.6.3",
         "lucide-react": "^1.85.0",
         "pusher-js": "^8.6.0",
-        "radix-ui": "^1.8.1",
         "react": "^19.3.0",
         "react-day-picker": "^10.0.2",
         "react-dom": "^19.3.0",
@@ -48,6 +48,7 @@
         "concurrently": "^10.0.6",
         "laravel-vite-plugin": "^3.2.0",
         "nodemon": "3.1.11",
+        "shadcn": "^4.23.1",
         "vite-plus": "1.8.0"
     },
     "overrides": {

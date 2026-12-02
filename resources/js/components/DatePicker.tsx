@@ -46,23 +46,25 @@ export function DatePicker({
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-                <Button
-                    {...trigger}
-                    type="button"
-                    variant={variant === 'ghost' ? 'ghost' : 'outline'}
-                    size={variant === 'ghost' ? 'sm' : 'default'}
-                    className={cn(
-                        'w-full justify-start font-normal',
-                        variant === 'ghost' && 'px-2',
-                        !value && 'text-muted-foreground',
-                        overdue && 'text-red-600 hover:text-red-600 dark:text-red-400',
-                        className,
-                    )}
-                >
-                    <CalendarIcon className="text-muted-foreground" />
-                    {value ? formatDate(value) : 'No date'}
-                </Button>
+            <PopoverTrigger
+                render={
+                    <Button
+                        {...trigger}
+                        type="button"
+                        variant={variant === 'ghost' ? 'ghost' : 'outline'}
+                        size={variant === 'ghost' ? 'sm' : 'default'}
+                        className={cn(
+                            'w-full justify-start font-normal',
+                            variant === 'ghost' && 'px-2',
+                            !value && 'text-muted-foreground',
+                            overdue && 'text-red-600 hover:text-red-600 dark:text-red-400',
+                            className,
+                        )}
+                    />
+                }
+            >
+                <CalendarIcon className="text-muted-foreground" />
+                {value ? formatDate(value) : 'No date'}
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="start">
                 <Calendar

@@ -62,10 +62,8 @@ export function NewProjectDialog({ listed = false }: { listed?: boolean }) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <Explain id="projects.create" inline>
-                <DialogTrigger asChild>
-                    <Button disabled={form.processing}>
-                        <Plus /> New project
-                    </Button>
+                <DialogTrigger render={<Button disabled={form.processing} />}>
+                    <Plus /> New project
                 </DialogTrigger>
             </Explain>
             <DialogContent>

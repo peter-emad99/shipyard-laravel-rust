@@ -179,7 +179,7 @@ export default function Index({
                                                 onCheckedChange={(checked) =>
                                                     setStatus(task, checked ? 'done' : 'todo')
                                                 }
-                                                className="rounded-full data-[state=checked]:border-emerald-500 data-[state=checked]:bg-emerald-500"
+                                                className="rounded-full data-checked:border-emerald-500 data-checked:bg-emerald-500"
                                             />
                                         </TableCell>
                                         <TableCell>

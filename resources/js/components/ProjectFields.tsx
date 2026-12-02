@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
-import { colorDot, projectColors } from '@/lib/format';
+import { colorDot, colorHex, projectColors } from '@/lib/format';
 import type { ProjectColor } from '@/types';
 import { cn } from 'cn';
 
@@ -58,8 +58,9 @@ export function ProjectFields({
                             key={color}
                             value={color}
                             aria-label={color}
+                            style={{ backgroundColor: colorHex[color] }}
                             className={cn(
-                                'size-7 border-0 ring-offset-2 ring-offset-background data-[state=checked]:ring-2 data-[state=checked]:ring-foreground [&_svg]:fill-white',
+                                'size-7 border-0 ring-offset-2 ring-offset-background data-checked:border-transparent data-checked:ring-2 data-checked:ring-foreground [&_[data-slot=radio-group-indicator]>span]:bg-white',
                                 colorDot[color],
                             )}
                         />

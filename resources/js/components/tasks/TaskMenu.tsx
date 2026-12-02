@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
@@ -33,40 +34,48 @@ export function TaskMenu({
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={task.pending}
-                        aria-label={`Actions for ${task.title}`}
-                    >
-                        <MoreHorizontal />
-                    </Button>
+                <DropdownMenuTrigger
+                    render={
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={task.pending}
+                            aria-label={`Actions for ${task.title}`}
+                        />
+                    }
+                >
+                    <MoreHorizontal />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => router.visit(`/tasks/${task.id}`)}>
-                        <ExternalLink /> Open
-                    </DropdownMenuItem>
+                    <DropdownMenuGroup>
+                        <DropdownMenuItem onClick={() => router.visit(`/tasks/${task.id}`)}>
+                            <ExternalLink /> Open
+                        </DropdownMenuItem>
+                    </DropdownMenuGroup>
                     {onMove && (
                         <>
                             <DropdownMenuSeparator />
-                            <DropdownMenuLabel className="text-xs text-muted-foreground">Move to</DropdownMenuLabel>
-                            {statuses
-                                .filter((status) => status.value !== task.status)
-                                .map((status) => (
-                                    <DropdownMenuItem key={status.value} onSelect={() => onMove(status.value)}>
-                                        <span className={`size-2 rounded-full ${statusDot[status.value]}`} />
-                                        {status.label}
-                                    </DropdownMenuItem>
-                                ))}
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel className="text-xs text-muted-foreground">Move to</DropdownMenuLabel>
+                                {statuses
+                                    .filter((status) => status.value !== task.status)
+                                    .map((status) => (
+                                        <DropdownMenuItem key={status.value} onClick={() => onMove(status.value)}>
+                                            <span className={`size-2 rounded-full ${statusDot[status.value]}`} />
+                                            {status.label}
+                                        </DropdownMenuItem>
+                                    ))}
+                            </DropdownMenuGroup>
                         </>
                     )}
                     {canDelete && (
                         <>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
-                                <Trash2 /> Delete
-                            </DropdownMenuItem>
+                            <DropdownMenuGroup>
+                                <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
+                                    <Trash2 /> Delete
+                                </DropdownMenuItem>
+                            </DropdownMenuGroup>
                         </>
                     )}
                 </DropdownMenuContent>

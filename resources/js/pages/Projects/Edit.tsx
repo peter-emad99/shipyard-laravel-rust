@@ -36,8 +36,8 @@ export default function Edit({ project, has_secret }: { project: Project; has_se
             <PageHeader
                 title={`Edit ${project.name}`}
                 actions={
-                    <Button asChild variant="ghost">
-                        <Link href={`/projects/${project.slug}`}>← Back to project</Link>
+                    <Button variant="ghost" nativeButton={false} render={<Link href={`/projects/${project.slug}`} />}>
+                        ← Back to project
                     </Button>
                 }
             />

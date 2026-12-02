@@ -815,10 +815,13 @@ export const topics: Topic[] = [
         title: 'shadcn/ui components',
         area: 'Interface',
         summary:
-            'Selects, date pickers, dialogs, menus, tables, switches and toasts come from shadcn/ui, in `components/ui`. Two thin wrappers add what the app needs: `OptionSelect` renders its label on the server and fills a hidden input for `<Form>`, and `DatePicker` turns a calendar into a `YYYY-MM-DD` value.',
+            'Selects, date pickers, dialogs, menus, tables, switches and toasts come from shadcn/ui (built on Base UI), in `components/ui`. Two thin wrappers add what the app needs: `OptionSelect` renders its label on the server and fills a hidden input for `<Form>`, and `DatePicker` turns a calendar into a `YYYY-MM-DD` value.',
         laravel: [],
         inertia: ['Works with <Form> and SSR'],
-        docs: [{ label: 'shadcn/ui', href: 'https://ui.shadcn.com/docs/components' }],
+        docs: [
+            { label: 'shadcn/ui', href: 'https://ui.shadcn.com/docs/components/base' },
+            { label: 'Base UI', href: 'https://base-ui.com/react/components' },
+        ],
         refs: [
             { path: 'resources/js/components/OptionSelect.tsx', anchor: 'export function OptionSelect(' },
             { path: 'resources/js/components/DatePicker.tsx', anchor: 'export function DatePicker(' },

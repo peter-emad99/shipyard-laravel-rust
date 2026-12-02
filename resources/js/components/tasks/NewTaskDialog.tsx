@@ -23,7 +23,7 @@ export function NewTaskDialog({
 }: {
     members: UserSummary[];
     onAdd: (task: NewTask, onError: (errors: Record<string, string>) => void) => void;
-    children: React.ReactNode;
+    children: React.ReactElement;
 }) {
     const [open, setOpen] = useState(false);
     const [data, setData] = useState<NewTask>(emptyTask);
@@ -44,7 +44,7 @@ export function NewTaskDialog({
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogTrigger render={children} />
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>New task</DialogTitle>

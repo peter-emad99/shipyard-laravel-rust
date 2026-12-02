@@ -161,7 +161,7 @@ function Row({
                     disabled={!canEdit}
                     aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
                     onCheckedChange={(checked) => actions.update(task, { status: checked ? 'done' : 'todo' })}
-                    className="rounded-full data-[state=checked]:border-emerald-500 data-[state=checked]:bg-emerald-500"
+                    className="rounded-full data-checked:border-emerald-500 data-checked:bg-emerald-500"
                 />
             </TableCell>
             <TableCell>

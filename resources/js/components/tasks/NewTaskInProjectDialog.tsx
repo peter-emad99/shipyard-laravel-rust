@@ -30,7 +30,7 @@ export function NewTaskInProjectDialog({
     children,
 }: {
     projects: RecentProject[];
-    children: React.ReactNode;
+    children: React.ReactElement;
 }) {
     const me = usePage().props.auth.user;
     const [open, setOpen] = useState(false);
@@ -74,7 +74,7 @@ export function NewTaskInProjectDialog({
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>{children}</DialogTrigger>
+            <DialogTrigger render={children} />
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>New task</DialogTitle>

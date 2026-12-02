@@ -45,10 +45,12 @@ export default function Index({ projects, filters }: Props) {
                 description={filters.archived ? 'Archived projects you belong to.' : 'Everything you are a member of.'}
                 actions={
                     <>
-                        <Button asChild variant="outline">
-                            <PageLink href={filters.archived ? '/projects' : '/projects?archived=true'}>
-                                <Archive /> {filters.archived ? 'Show active' : 'Show archived'}
-                            </PageLink>
+                        <Button
+                            variant="outline"
+                            nativeButton={false}
+                            render={<PageLink href={filters.archived ? '/projects' : '/projects?archived=true'} />}
+                        >
+                            <Archive /> {filters.archived ? 'Show active' : 'Show archived'}
                         </Button>
                         <NewProjectDialog listed={!filters.archived && !filters.search} />
                     </>
@@ -101,7 +103,7 @@ export default function Index({ projects, filters }: Props) {
                                                 </span>
                                                 <span>{progress}%</span>
                                             </div>
-                                            <Progress value={progress} className="h-1.5" aria-label="Progress" />
+                                            <Progress value={progress} aria-label="Progress" />
                                         </div>
                                         <p className="text-xs text-muted-foreground">
                                             Owned by {project.owner?.name ?? 'you'}

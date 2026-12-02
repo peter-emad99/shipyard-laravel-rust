@@ -37,15 +37,15 @@ export default function LanguageIndex() {
                 description={<span className="block max-w-3xl">{language.intro}</span>}
                 actions={
                     <div className="flex flex-wrap gap-2">
-                        <Button asChild variant="outline">
-                            <a href={language.book.href} target="_blank" rel="noreferrer">
-                                {language.book.label}
-                            </a>
+                        <Button
+                            variant="outline"
+                            nativeButton={false}
+                            render={<a href={language.book.href} target="_blank" rel="noreferrer" />}
+                        >
+                            {language.book.label}
                         </Button>
-                        <Button asChild>
-                            <PageLink href="/learn">
-                                <GraduationCap /> Learning hub
-                            </PageLink>
+                        <Button nativeButton={false} render={<PageLink href="/learn" />}>
+                            <GraduationCap /> Learning hub
                         </Button>
                     </div>
                 }
@@ -53,10 +53,8 @@ export default function LanguageIndex() {
 
             <nav aria-label="On this page" className="flex flex-wrap gap-2">
                 {sections.map(({ id, title }, index) => (
-                    <Button key={id} asChild variant="outline" size="sm">
-                        <a href={`#${id}`}>
-                            <span className="text-muted-foreground tabular-nums">{index + 1}</span> {title}
-                        </a>
+                    <Button key={id} variant="outline" size="sm" nativeButton={false} render={<a href={`#${id}`} />}>
+                        <span className="text-muted-foreground tabular-nums">{index + 1}</span> {title}
                     </Button>
                 ))}
             </nav>

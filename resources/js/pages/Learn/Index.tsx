@@ -79,15 +79,11 @@ export default function LearnIndex() {
                 }
                 actions={
                     <div className="flex flex-wrap gap-2">
-                        <Button asChild>
-                            <PageLink href="/language">
-                                <Languages /> {language.name} basics
-                            </PageLink>
+                        <Button nativeButton={false} render={<PageLink href="/language" />}>
+                            <Languages /> {language.name} basics
                         </Button>
-                        <Button asChild variant="outline">
-                            <PageLink href="/compare">
-                                <ArrowRightLeft /> Compare with Laravel PHP
-                            </PageLink>
+                        <Button variant="outline" nativeButton={false} render={<PageLink href="/compare" />}>
+                            <ArrowRightLeft /> Compare with Laravel PHP
                         </Button>
                     </div>
                 }
@@ -139,10 +135,13 @@ export default function LearnIndex() {
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <ToggleGroup
-                    type="single"
                     variant="outline"
-                    value={side}
-                    onValueChange={(value) => value && setSide(value as Side)}
+                    spacing={0}
+                    value={[side]}
+                    onValueChange={(value) => {
+                        const next = value[0];
+                        if (next) setSide(next as Side);
+                    }}
                     aria-label="Framework"
                     className="bg-card"
                 >
@@ -281,10 +280,8 @@ function TopicCard({ topic }: { topic: Topic }) {
                     <Code2 /> {lessons[topic.id] ? 'Study it' : 'Show the code'}
                 </Button>
                 {topic.page && (
-                    <Button asChild variant="ghost" size="sm">
-                        <Link href={topic.page}>
-                            See it live <ArrowRight />
-                        </Link>
+                    <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={topic.page} />}>
+                        See it live <ArrowRight />
                     </Button>
                 )}
             </div>

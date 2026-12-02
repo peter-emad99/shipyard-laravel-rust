@@ -21,7 +21,7 @@ export function UploadProgress({ canCancel = false }: { canCancel?: boolean }) {
 
     return (
         <div className="flex items-center gap-3">
-            <Progress value={form.progress.percentage ?? 0} aria-label="Upload progress" className="h-1.5" />
+            <Progress value={form.progress.percentage ?? 0} aria-label="Upload progress" className="w-full" />
             {canCancel && form.processing && (
                 <Button type="button" variant="ghost" size="sm" onClick={() => form.cancel()}>
                     Cancel

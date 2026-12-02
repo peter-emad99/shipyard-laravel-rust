@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from 'cn';
 
 export interface Option {
@@ -8,9 +8,6 @@ export interface Option {
     label: string;
     icon?: ReactNode;
 }
-
-// Radix reserves the empty string for "nothing selected".
-const EMPTY = '__empty';
 
 /**
  * A shadcn select over a list of options. The label is passed to `SelectValue` so the server renders
@@ -43,8 +40,8 @@ export function OptionSelect({
     const current = value ?? internal;
     const selected = options.find((option) => option.value === current);
 
-    const change = (next: string) => {
-        const real = next === EMPTY ? '' : next;
+    const change = (next: string | null) => {
+        const real = next ?? '';
         setInternal(real);
         onValueChange?.(real);
     };
@@ -52,7 +49,7 @@ export function OptionSelect({
     return (
         <>
             {name && <input type="hidden" name={name} value={current} />}
-            <Select value={current || EMPTY} onValueChange={change} disabled={trigger.disabled}>
+            <Select value={current} onValueChange={change} disabled={trigger.disabled}>
                 <SelectTrigger
                     {...trigger}
                     size={variant === 'ghost' ? 'sm' : 'default'}
@@ -69,12 +66,14 @@ export function OptionSelect({
                     </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                    {options.map((option) => (
-                        <SelectItem key={option.value} value={option.value || EMPTY}>
-                            {option.icon}
-                            {option.label}
-                        </SelectItem>
-                    ))}
+                    <SelectGroup>
+                        {options.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                                {option.icon}
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                    </SelectGroup>
                 </SelectContent>
             </Select>
         </>
