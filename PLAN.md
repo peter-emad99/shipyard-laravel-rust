@@ -1,0 +1,41 @@
+# Plan
+
+Goal: finish Shipyard as a demo of Laravel for Rust and Inertia, then port it to Laravel for Go once.
+
+## Done (commit 1, branch `shipyard-learning`)
+
+- [x] Learning hub scopes, query lessons, and the PHP comparison
+- [x] Reports with CTEs, window functions, and daily snapshots
+- [x] Project table and board, inline add, New project dialog, shadcn components
+- [x] Optimistic updates, async visits, and a steady project page
+- [x] Rust basics page (`/language`)
+
+## Next: features not used yet
+
+Each step is built, tested, added to the Learning hub, then committed and pushed.
+
+1. [ ] **Comments**: merge props with `match_on` and "Load more" (`reset`), and live comments with `appendToProp`
+2. [ ] **Prefetching**: `cacheTags` / `invalidateCacheTags` instead of clearing everything, `usePrefetch`, instant visits from task rows
+3. [ ] **Forms**: `useFormContext`, `disableWhileProcessing`, `cancelOnUnmount`, cancelling an upload
+4. [ ] **Requests**: `useHttp` assignee picker, `router.flash`, `router.push`, `onNetworkError` offline message
+5. [ ] **Live values**: `broadcast_props`, with `useProp` / `replaceProp` on the client
+6. [ ] **Page details**: layout props, scroll regions, `preserveErrors`, `head-key`
+7. [ ] **Validation**: a custom rule; nested objects and lists (task checklist)
+8. [ ] **Queues**: a job chain and job middleware
+9. [ ] **Workflows**: parallel steps, an inbox for several reviewers, resume and webhook URLs
+10. [ ] **Responses**: export progress as an event stream, streamed JSON export
+11. [ ] **Models**: `first_or_create`, `+=` counters, `replicate` (duplicate a task), row locks
+12. [ ] **Cache, services, tracing**: `cache::flexible`, background tasks, a swappable service, custom spans
+13. [ ] **Final check**: compare every docs heading with the code, update the feature matrix, remove false claims
+
+## Left out
+
+- Precognition: laravel-rust 0.1.4 has no server support
+- Social login, SMS, Slack, Redis, S3, semantic search: need outside accounts or servers
+- Domain routes and processes: no natural use here
+
+## Then: the Go port
+
+1. [ ] Install Go 1.27 (1.26.5 is installed). Laravel for Go is in beta.
+2. [ ] Reuse the React pages; port the backend one area at a time with its tests
+3. [ ] Replace `resources/js/learn/language.ts`, lessons, and code references with Go ones
