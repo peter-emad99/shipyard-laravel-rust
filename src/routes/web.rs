@@ -11,7 +11,7 @@ use crate::http::handlers::auth::{email_verification, new_password, password_res
 use crate::http::handlers::{
     admin, api_tokens, dashboard, help, mail_previews, notifications, other_sessions, password, preferences, profile,
     project_archives, project_board, project_exports, project_members, project_tasks, projects, read_notifications,
-    reports, search, task_attachments, task_comments, task_completions, task_reviews, tasks, welcome,
+    reports, search, task_attachments, task_checklists, task_comments, task_completions, task_reviews, tasks, welcome,
 };
 use crate::http::middleware::{ensure_admin, remember_actor};
 
@@ -134,6 +134,7 @@ fn app_routes(route: &mut Router) {
             route.post("/tasks/{task}/completion", task_completions::store);
             route.delete("/tasks/{task}/completion", task_completions::destroy);
             route.post("/tasks/{task}/review", task_reviews::store);
+            route.put("/tasks/{task}/checklist", task_checklists::update);
             route
                 .post("/tasks/{task}/comments", task_comments::store)
                 .middleware(Throttle::per_minute(10).bucket("comments"));

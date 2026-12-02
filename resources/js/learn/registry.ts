@@ -904,6 +904,38 @@ export const topics: Topic[] = [
         ],
     },
     {
+        id: 'tasks.checklist',
+        title: 'Checklist: validating a list',
+        area: 'Tasks',
+        page: '/tasks',
+        summary:
+            'The checklist sends its whole list on every change. `Vec<ChecklistEntry>` validates each item with that struct’s rules and reports errors by position, such as `items.2.title`, so the message appears under the right row. `max_items` limits the list itself. The handler replaces the rows in one transaction, and the result shows before the server answers.',
+        laravel: ['Nested #[laravel::input]', 'max_items', 'create_many', 'db::transaction'],
+        inertia: ['Optimistic updates', 'Error bags', 'Live props'],
+        docs: [rust('validation', 'validating-lists'), rust('validation', 'nested-objects')],
+        refs: [
+            { path: 'src/http/handlers/task_checklists.rs', anchor: 'pub struct Checklist {' },
+            { path: 'src/http/handlers/task_checklists.rs', anchor: 'pub async fn update(' },
+            { path: 'resources/js/components/tasks/Checklist.tsx', anchor: 'const save =', lines: 14 },
+        ],
+    },
+    {
+        id: 'tasks.upload-rule',
+        title: 'A custom validation rule',
+        area: 'Tasks',
+        page: '/tasks',
+        summary:
+            'The built-in `mimes` rule reads a file’s format from its bytes, so it can never accept plain text. `AttachmentFile` implements `ValidationRule`: known binary formats go by their bytes, and text goes by its name plus a check that the bytes really are UTF-8. A custom rule needs no registration and can run async work.',
+        laravel: ['ValidationRule', 'Field::reject', 'UploadedFile::extension'],
+        inertia: [],
+        docs: [rust('validation', 'custom-rules')],
+        refs: [
+            { path: 'src/support/rules.rs', anchor: 'impl ValidationRule for AttachmentFile' },
+            { path: 'src/http/handlers/task_attachments.rs', anchor: 'pub struct NewAttachment' },
+            { path: 'tests/tasks.rs', anchor: 'async fn attachments_may_be_text' },
+        ],
+    },
+    {
         id: 'tasks.complete',
         title: 'Completing a task fires a signed webhook',
         area: 'Tasks',
@@ -1385,6 +1417,20 @@ export const featureMatrix: FeatureRow[] = [
         feature: 'invalid! & custom messages',
         how: 'Cross-field rules after validation',
         topics: ['projects.members', 'projects.new-task'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Validation',
+        feature: 'Custom rules',
+        how: 'AttachmentFile accepts text files that mimes can’t detect',
+        topics: ['tasks.upload-rule'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Validation',
+        feature: 'Nested objects & lists',
+        how: 'The checklist validates every item, with errors by position',
+        topics: ['tasks.checklist'],
     },
     // Laravel: Auth
     {

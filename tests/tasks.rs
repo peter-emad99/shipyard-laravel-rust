@@ -2,11 +2,10 @@ use app::events::{CommentPosted, TaskChanged, TaskCompleted};
 use app::features;
 use app::models::{Activity, Comment, MemberRole, Membership, Project, Task, TaskStatus, User};
 use app::workflows::{ReviewDecision, ReviewTask, decision};
-use laravel::broadcast;
-use laravel::event;
-use laravel::feature;
+use laravel::http::client::Attachment;
 use laravel::model::{create, joined};
 use laravel::testing::prelude::*;
+use laravel::{broadcast, event, feature, storage};
 
 async fn task_for(owner: &User) -> laravel::Result<Task> {
     let project = create!(Project {
@@ -382,6 +381,77 @@ async fn a_task_needs_no_description(app: Application) -> laravel::Result<()> {
         .await
         .assert_redirect();
     assert_eq!(Task::find_or_fail(task.id).await?.body, "");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_checklist_is_replaced_as_a_whole(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+    let url = format!("/tasks/{}/checklist", task.id);
+
+    for items in [
+        json!([{ "title": "Draft" }, { "title": "Publish" }]),
+        json!([{ "title": "Draft", "done": true }]),
+    ] {
+        app.put(&url)
+            .acting_as(&owner)
+            .json(json!({ "items": items }))
+            .await
+            .assert_redirect();
+    }
+
+    app.get(format!("/tasks/{}", task.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("checklist", 1)
+        .equals("checklist.0.title", "Draft")
+        .equals("checklist.0.done", true);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn checklist_errors_name_the_item(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+
+    app.put(format!("/tasks/{}/checklist", task.id))
+        .acting_as(&owner)
+        .json(json!({ "items": [{ "title": "Draft" }, { "title": "" }] }))
+        .await
+        .assert_invalid(&["items.1.title"]);
+
+    assert_eq!(task.checklist().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn attachments_may_be_text_but_not_disguised_binaries(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+    let url = format!("/tasks/{}/attachments", task.id);
+
+    app.post(&url)
+        .acting_as(&owner)
+        .attach("file", Attachment::from_data("Plain text", "notes.txt"))
+        .await
+        .assert_redirect()
+        .assert_valid(&[]);
+
+    for (name, contents) in [("page.html", "<p>Hi</p>"), ("notes.txt", "a\0b")] {
+        app.post(&url)
+            .acting_as(&owner)
+            .attach("file", Attachment::from_data(contents, name))
+            .await
+            .assert_invalid_in("attachment", &["file"]);
+    }
+
+    assert_eq!(task.attachments().count().await?, 1);
 
     Ok(())
 }

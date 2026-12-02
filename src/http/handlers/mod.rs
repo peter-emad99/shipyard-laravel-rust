@@ -20,6 +20,7 @@ pub mod read_notifications;
 pub mod reports;
 pub mod search;
 pub mod task_attachments;
+pub mod task_checklists;
 pub mod task_comments;
 pub mod task_completions;
 pub mod task_reviews;

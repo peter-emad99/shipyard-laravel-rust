@@ -110,6 +110,8 @@ export const scopes: Scope[] = [
             'tasks.edit',
             'profile.update',
             'auth.register',
+            'tasks.checklist',
+            'tasks.upload-rule',
         ],
         features: [
             '#[laravel::input] & fills',
@@ -118,6 +120,8 @@ export const scopes: Scope[] = [
             'Authorization in inputs',
             'Error bags',
             'invalid! & custom messages',
+            'Custom rules',
+            'Nested objects & lists',
         ],
     },
     {

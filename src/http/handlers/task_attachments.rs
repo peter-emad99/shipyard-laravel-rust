@@ -5,15 +5,12 @@ use laravel::prelude::*;
 use laravel::storage::{self, FileResponse};
 
 use crate::models::{Attachment, Task, TaskPolicy, User};
+use crate::support::AttachmentFile;
 
 #[laravel::input]
 #[validate(authorize(TaskPolicy::update, route("task")), form = "attachment")]
 pub struct NewAttachment {
-    #[validate(
-        required,
-        max_kilobytes(10240),
-        mimes("png", "jpg", "jpeg", "gif", "webp", "pdf", "txt", "csv", "zip")
-    )]
+    #[validate(bail, required, max_kilobytes(10240), AttachmentFile)]
     pub file: UploadedFile,
 }
 

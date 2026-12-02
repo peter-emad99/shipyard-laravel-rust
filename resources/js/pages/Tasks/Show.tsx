@@ -13,6 +13,7 @@ import { SubmitButton, UploadProgress } from '@/components/FormParts';
 import { cacheTag } from '@/components/PageLink';
 import { Panel, Skeleton } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/TaskBadges';
+import { Checklist } from '@/components/tasks/Checklist';
 import { TaskFields } from '@/components/tasks/TaskFields';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -23,7 +24,7 @@ import { useLiveEvent } from '@/hooks/useLiveEvent';
 import { type NewTask, taskPayload } from '@/hooks/useTaskActions';
 import { Explain } from '@/learn/Explain';
 import { colorDot, formatBytes } from '@/lib/format';
-import type { ActivityEntry, Task, TaskStatus, UserSummary } from '@/types';
+import type { ActivityEntry, ChecklistItem, Task, TaskStatus, UserSummary } from '@/types';
 import { cn } from 'cn';
 
 interface Comment {
@@ -40,6 +41,7 @@ interface Props {
     review_pending: boolean;
     me: UserSummary;
     /** Missing while an instant visit shows the page before the server answers. */
+    checklist?: ChecklistItem[];
     comments?: Comment[];
     comments_total?: number;
     activity?: ActivityEntry[];
@@ -47,7 +49,17 @@ interface Props {
 
 const realtime = Boolean(import.meta.env.VITE_REVERB_APP_KEY);
 
-export default function Show({ task, can, members, review_pending, me, comments, comments_total, activity }: Props) {
+export default function Show({
+    task,
+    can,
+    members,
+    review_pending,
+    me,
+    checklist,
+    comments,
+    comments_total,
+    activity,
+}: Props) {
     const project = task.project!;
     const done = task.status === 'done';
 
@@ -95,6 +107,22 @@ export default function Show({ task, can, members, review_pending, me, comments,
                     <Explain id="tasks.edit">
                         <Panel title="Details">
                             <TaskEditor task={task} members={members} readOnly={!can.update} />
+                        </Panel>
+                    </Explain>
+
+                    <Explain id="tasks.checklist">
+                        <Panel
+                            title={
+                                checklist?.length
+                                    ? `Checklist (${checklist.filter((item) => item.done).length}/${checklist.length})`
+                                    : 'Checklist'
+                            }
+                        >
+                            {checklist ? (
+                                <Checklist taskId={task.id} items={checklist} canEdit={can.update} />
+                            ) : (
+                                <FeedSkeleton rows={2} />
+                            )}
                         </Panel>
                     </Explain>
 

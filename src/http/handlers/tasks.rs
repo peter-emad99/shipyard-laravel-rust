@@ -14,7 +14,8 @@ use crate::events::TaskChanged;
 use crate::http::handlers::dashboard::describe_activity;
 use crate::http::handlers::projects;
 use crate::models::{
-    Activity, Comment, CommentEntry, MemberRole, Membership, Priority, Project, Task, TaskPolicy, TaskStatus, User,
+    Activity, ChecklistItem, Comment, CommentEntry, MemberRole, Membership, Priority, Project, Task, TaskPolicy,
+    TaskStatus, User,
 };
 use crate::workflows::decision;
 
@@ -166,6 +167,14 @@ pub async fn show(
             ))
             .live(inertia::on_channel::<TaskChanged>(channel.clone())),
             me => user.summary(),
+            checklist => inertia::lazy(async move || {
+                ChecklistItem::query()
+                    .filter(ChecklistItem::task_id.eq(task_id))
+                    .order_by(ChecklistItem::id)
+                    .get()
+                    .await
+            })
+            .live(inertia::on_channel::<TaskChanged>(channel.clone())),
             comments => inertia::lazy(async move || comments_before(task_id, window.before).await)
                 .merge()
                 .when(window.before.is_some(), inertia::Prop::prepend)

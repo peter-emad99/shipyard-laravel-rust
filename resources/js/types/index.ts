@@ -81,6 +81,12 @@ export interface Task {
     comments_count?: number;
 }
 
+export interface ChecklistItem {
+    id: number;
+    title: string;
+    done: boolean;
+}
+
 /** Mirrors `ProjectStats` in src/actions/project_stats.rs. */
 export interface ProjectStats {
     total: number;

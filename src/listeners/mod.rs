@@ -193,6 +193,11 @@ pub async fn record_project_change(project: &Project, summary: String) -> larave
     .await
 }
 
+/// The checklist is replaced as a whole, so its handler announces it once rather than per item...
+pub async fn record_checklist_change(task: &Task) -> laravel::Result<()> {
+    broadcast_task(task, "checklist", actor::id(), None).await
+}
+
 async fn describe_task_changes(task: &Task, changes: &Changes<Task>) -> laravel::Result<Option<String>> {
     let title = &task.title;
     let mut parts = Vec::new();
