@@ -28,6 +28,7 @@ pub async fn refresh(project_id: i64) -> laravel::Result<ProjectStats> {
     Ok(stats)
 }
 
+#[tracing::instrument]
 async fn compute(project_id: i64) -> laravel::Result<ProjectStats> {
     let today = laravel::now().date();
 

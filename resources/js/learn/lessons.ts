@@ -166,7 +166,7 @@ group by status`,
             'Each number is its own small `count()`, so each can use its own index and is easy to read.',
             '`task::try_join!` runs all four at the same time and stops at the first error.',
             '`Task::open()` and `Task::overdue()` are conditions written once on the model and combined with `&`.',
-            '`cache::remember` keeps the answer for a minute under a key for this user.',
+            '`cache::flexible` keeps the answer under a key for this user: fresh for a minute, then shown at once while a new one is counted.',
         ],
         sql: `select count(*) from projects inner join project_user on … where project_user.user_id = ? and archived_at is null
 select count(*) from tasks where assignee_id = ? and completed_at is null

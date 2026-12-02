@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use laravel::queue::{IntoMiddleware, Queueable, callback, job};
 use laravel::storage;
 use laravel::stream::TryStreamExt;
+use tracing::Instrument;
 
 use crate::actions::export_progress::{self, ExportProgress};
 use crate::jobs::middleware::without_overlapping;
@@ -26,7 +27,12 @@ impl WriteExport {
     }
 
     async fn handle(self) -> laravel::Result<()> {
-        storage::put(&self.path, self.csv().await?).await?;
+        let csv = self
+            .csv()
+            .instrument(tracing::info_span!("write_csv", project.id = self.project_id))
+            .await?;
+
+        storage::put(&self.path, csv).await?;
 
         export_progress::put(self.project_id, self.user_id, ExportProgress::Emailing).await
     }

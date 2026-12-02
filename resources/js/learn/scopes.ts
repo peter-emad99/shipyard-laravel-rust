@@ -468,8 +468,17 @@ export const scopes: Scope[] = [
             'dashboard.insights',
             'bg.commands',
             'profile.api',
+            'tasks.scanner',
+            'bg.tracing',
         ],
-        features: ['Feature flags & lottery', 'Configuration sections', 'Service container', 'Console commands'],
+        features: [
+            'Feature flags & lottery',
+            'Configuration sections',
+            'Service container',
+            'Console commands',
+            'Swappable services & background tasks',
+            'Tracing spans',
+        ],
     },
     {
         id: 'testing',

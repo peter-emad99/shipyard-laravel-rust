@@ -27,8 +27,10 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         .select_column(Project::id);
     let insights = user.features().active(features::dashboard_insights).await?;
 
-    let stats = cache::remember(&stats_key(user_id), 1.minutes(), async || {
-        stats_for(user_id, &project_ids).await
+    let stats_ids = project_ids.clone();
+    // After a minute the old numbers are still shown at once, while new ones are counted behind them...
+    let stats = cache::flexible(&stats_key(user_id), 1.minutes(), 10.minutes(), async move || {
+        stats_for(user_id, &stats_ids).await
     })
     .await?;
 

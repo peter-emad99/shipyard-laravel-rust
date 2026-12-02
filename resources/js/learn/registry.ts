@@ -316,12 +316,12 @@ export const topics: Topic[] = [
         area: 'Dashboard',
         page: '/dashboard',
         summary:
-            'Four counts run concurrently with `task::try_join!` and the result is cached per user for a minute with `cache::remember`. `Task::open()` and `Task::overdue()` are reusable query conditions defined on the model.',
-        laravel: ['cache::remember', 'task::try_join!', 'Query conditions'],
+            'Four counts run concurrently with `task::try_join!` and the result is cached per user with `cache::flexible`: fresh for a minute, then still shown at once while new numbers are counted behind it, so nobody waits. `Task::open()` and `Task::overdue()` are reusable query conditions defined on the model.',
+        laravel: ['cache::flexible', 'task::try_join!', 'Query conditions'],
         inertia: ['Regular props'],
         docs: [rust('cache'), rust('tasks'), rust('queries')],
         refs: [
-            { path: 'src/http/handlers/dashboard.rs', anchor: 'let stats = cache::remember', lines: 4 },
+            { path: 'src/http/handlers/dashboard.rs', anchor: 'let stats = cache::flexible', lines: 4 },
             { path: 'src/http/handlers/dashboard.rs', anchor: 'async fn stats_for' },
             { path: 'src/models/task.rs', anchor: 'pub fn overdue() -> Condition' },
         ],
@@ -1001,6 +1001,27 @@ export const topics: Topic[] = [
         ],
     },
     {
+        id: 'tasks.scanner',
+        title: 'A service you can swap',
+        area: 'Tasks',
+        page: '/tasks',
+        summary:
+            'Uploads go through `Inject<dyn FileScanner>`: the handler knows the contract, not the implementation. `#[singleton(as = dyn FileScanner)]` registers one that looks for the standard antivirus test string; moving to a real antivirus server means writing another and registering that. Tests use `swap_as` to put in one that rejects everything. Deleting a file removes its row first, then `task::background` clears the disk after the response.',
+        laravel: ['Trait contracts', 'Inject<dyn Trait>', 'swap_as', 'task::background'],
+        inertia: [],
+        docs: [
+            rust('container', 'trait-contracts'),
+            rust('testing', 'swapping-services'),
+            rust('tasks', 'managed-background-work'),
+        ],
+        refs: [
+            { path: 'src/services/file_scanner.rs', anchor: 'pub trait FileScanner' },
+            { path: 'src/services/file_scanner.rs', anchor: 'async fn signature_scanner(' },
+            { path: 'src/http/handlers/task_attachments.rs', anchor: 'pub async fn destroy(' },
+            { path: 'tests/tasks.rs', anchor: 'async fn a_file_the_scanner_rejects' },
+        ],
+    },
+    {
         id: 'tasks.complete',
         title: 'Completing a task fires a signed webhook',
         area: 'Tasks',
@@ -1318,6 +1339,21 @@ export const topics: Topic[] = [
         ],
     },
     {
+        id: 'bg.tracing',
+        title: 'Custom spans',
+        area: 'Behind the scenes',
+        summary:
+            'Every request, query, job and HTTP call already has a tracing span. `#[tracing::instrument]` adds one around a function and `.instrument(info_span!(…))` around a single future, so a trace shows which part of the code a query belongs to. `skip_all` keeps arguments out of it. Exporting traces needs the `opentelemetry` feature and a collector, which this app leaves off.',
+        laravel: ['#[tracing::instrument]', 'Instrument', 'info_span!'],
+        inertia: [],
+        docs: [rust('tracing')],
+        refs: [
+            { path: 'src/services/file_scanner.rs', anchor: 'impl FileScanner for SignatureScanner' },
+            { path: 'src/jobs/export_project.rs', anchor: 'tracing::info_span!', lines: 2 },
+            { path: 'src/actions/project_stats.rs', anchor: 'async fn compute(' },
+        ],
+    },
+    {
         id: 'bg.mail',
         title: 'Mailables & templates',
         area: 'Behind the scenes',
@@ -1623,7 +1659,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Data',
         feature: 'Cache & locks',
-        how: 'remember and put (stats), forget, lock (exports)',
+        how: 'remember, flexible and put (stats), forget, lock (exports)',
         topics: ['dashboard.stats', 'projects.stats', 'projects.export'],
     },
     {
@@ -1761,6 +1797,20 @@ export const featureMatrix: FeatureRow[] = [
         feature: 'Testing',
         how: 'HTTP feature tests with fakes & Inertia assertions; workflows, jobs and commands tested directly',
         topics: ['data.tests'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Platform',
+        feature: 'Swappable services & background tasks',
+        how: 'dyn FileScanner with swap_as in tests; file cleanup after the response',
+        topics: ['tasks.scanner'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Platform',
+        feature: 'Tracing spans',
+        how: 'Spans around stats, exports and file scans',
+        topics: ['bg.tracing'],
     },
     // Inertia
     {

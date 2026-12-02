@@ -1,7 +1,12 @@
+use std::sync::Arc;
+
 use app::events::{CommentPosted, TaskChanged, TaskCompleted};
 use app::features;
 use app::models::{Activity, ChecklistItem, Comment, MemberRole, Membership, Project, Task, TaskStatus, User};
+use app::services::FileScanner;
 use app::workflows::{ReviewDecision, ReviewTask, decision};
+use async_trait::async_trait;
+use laravel::http::UploadedFile;
 use laravel::http::client::Attachment;
 use laravel::model::{create, joined, update};
 use laravel::testing::prelude::*;
@@ -512,6 +517,33 @@ async fn a_copy_starts_over_with_the_same_checklist(app: Application) -> laravel
     assert!(!copy.is_done());
     assert_eq!(checklist.len(), 1);
     assert!(!checklist[0].done);
+
+    Ok(())
+}
+
+struct RejectEverything;
+
+#[async_trait]
+impl FileScanner for RejectEverything {
+    async fn is_safe(&self, _file: &UploadedFile) -> laravel::Result<bool> {
+        Ok(false)
+    }
+}
+
+#[laravel::test]
+async fn a_file_the_scanner_rejects_is_not_stored(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+    app.swap_as::<dyn FileScanner>(Arc::new(RejectEverything));
+
+    app.post(format!("/tasks/{}/attachments", task.id))
+        .acting_as(&owner)
+        .attach("file", Attachment::from_data("Plain text", "notes.txt"))
+        .await
+        .assert_invalid_in("attachment", &["file"]);
+
+    assert_eq!(task.attachments().count().await?, 0);
 
     Ok(())
 }

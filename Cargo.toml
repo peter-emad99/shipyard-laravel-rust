@@ -10,6 +10,7 @@ publish = false
 name = "app"
 
 [dependencies]
+async-trait = "0.1"
 hex = "0.4.3"
 hmac = "0.13"
 laravel-rust = { version = "0.1", features = ["database-sqlite", "redis", "sqs", "search", "reverb"] }

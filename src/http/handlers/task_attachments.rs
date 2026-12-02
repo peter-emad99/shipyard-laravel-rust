@@ -3,8 +3,11 @@ use laravel::inertia;
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::storage::{self, FileResponse};
+use laravel::task;
+use laravel::validation::invalid;
 
 use crate::models::{Attachment, Task, TaskPolicy, User};
+use crate::services::FileScanner;
 use crate::support::AttachmentFile;
 
 #[laravel::input]
@@ -17,8 +20,13 @@ pub struct NewAttachment {
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     task: Task,
+    scanner: Inject<dyn FileScanner>,
     Valid(input): Valid<NewAttachment>,
 ) -> laravel::Result<Redirect> {
+    if !scanner.is_safe(&input.file).await? {
+        invalid!(file => "The file didn't pass the virus scan.");
+    }
+
     let name = match input.file.client_name() {
         "" => "attachment".to_owned(),
         name => name.to_owned(),
@@ -54,8 +62,12 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, attachment: Attac
 
     user.authorize(TaskPolicy::update, &task).await?;
 
-    storage::delete(&attachment.path).await?;
+    let path = attachment.path.clone();
+
     attachment.delete().await?;
+
+    // Nobody waits for the disk. If it fails, the worst that's left is a file no page links to...
+    task::background(async move { storage::delete(&path).await })?;
 
     Ok(Redirect::back())
 }
