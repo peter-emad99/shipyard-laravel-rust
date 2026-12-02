@@ -305,7 +305,7 @@ export const scopes: Scope[] = [
         summary: 'Keep expensive answers for a while, store files on a disk, and find text with the search engine.',
         flow: ['Ask the cache first', 'Compute on a miss', 'Clear it when data changes'],
         files: [
-            'src/jobs/forget_project_stats.rs',
+            'src/jobs/refresh_project_stats.rs',
             'src/http/handlers/task_attachments.rs',
             'src/http/handlers/search.rs',
         ],

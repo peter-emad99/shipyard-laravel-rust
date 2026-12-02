@@ -1,7 +1,9 @@
 use laravel::broadcast::{Broadcast, Channel};
 use laravel::event::Event;
 use laravel::queue::Queueable;
+use serde_json::{Value, json};
 
+use crate::actions::project_stats::ProjectStats;
 use crate::models::CommentEntry;
 
 /// Broadcast whenever a task changes, so `live` props refresh and other viewers see who did what.
@@ -64,11 +66,23 @@ pub struct ProjectChanged {
     pub summary: Option<String>,
 }
 
-/// Broadcast once a project's cached stats are cleared, so pages ask for them when they're fresh...
+/// Carries the new value of the `stats` prop, so every open project page updates without asking the
+/// server. Everyone on the channel gets the same payload, and all members may see these numbers...
 #[derive(Event)]
-#[event(broadcast(private = "projects.{project_id}"))]
-pub struct ProjectStatsCleared {
+#[event(broadcast)]
+pub struct ProjectStatsRefreshed {
     pub project_id: i64,
+    pub stats: ProjectStats,
+}
+
+impl Broadcast for ProjectStatsRefreshed {
+    fn broadcast_on(&self) -> laravel::Result<Vec<Channel>> {
+        Ok(vec![Channel::private(format!("projects.{}", self.project_id))?])
+    }
+
+    fn broadcast_props(&self) -> laravel::Result<Value> {
+        Ok(json!({ "stats": self.stats }))
+    }
 }
 
 /// Broadcast to one user when a notification lands in their inbox...

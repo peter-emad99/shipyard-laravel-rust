@@ -1,4 +1,4 @@
-import { Deferred, Form, router, usePage, WhenMounted, WhenVisible } from '@inertiajs/react';
+import { Deferred, Form, router, usePage, useProp, WhenMounted, WhenVisible } from '@inertiajs/react';
 import {
     Archive,
     ArchiveRestore,
@@ -54,11 +54,10 @@ interface Props {
     members: { user: UserSummary; role: MemberRole }[];
     filters: { status: TaskStatus | null };
     tasks: Task[];
-    stats?: ProjectStats;
     activity?: ActivityEntry[];
 }
 
-export default function Show({ view, project, role, can, members, filters, tasks, stats, activity }: Props) {
+export default function Show({ view, project, role, can, members, filters, tasks, activity }: Props) {
     const base = `/projects/${project.slug}`;
     const archived = project.archived_at !== null;
 
@@ -155,46 +154,7 @@ export default function Show({ view, project, role, can, members, filters, tasks
                 <Explain id="projects.stats">
                     <Panel title="Progress">
                         <Deferred data="stats" fallback={<StatsSkeleton />}>
-                            {stats && (
-                                <div className="grid gap-3">
-                                    <div className="flex items-end justify-between">
-                                        <span className="text-3xl font-semibold tabular-nums">{stats.progress}%</span>
-                                        <span className="text-xs text-muted-foreground">
-                                            computed {stats.computed_at}
-                                        </span>
-                                    </div>
-                                    <div className="h-2 overflow-hidden rounded-full bg-muted">
-                                        <div
-                                            className={cn(
-                                                'h-full bg-gradient-to-r transition-all',
-                                                colorBar[project.color],
-                                            )}
-                                            style={{ width: `${stats.progress}%` }}
-                                        />
-                                    </div>
-                                    <dl className="grid grid-cols-3 text-center text-xs">
-                                        <div>
-                                            <dd className="text-lg font-semibold">{stats.total}</dd>
-                                            <dt className="text-muted-foreground">Total</dt>
-                                        </div>
-                                        <div>
-                                            <dd className="text-lg font-semibold">{stats.done}</dd>
-                                            <dt className="text-muted-foreground">Done</dt>
-                                        </div>
-                                        <div>
-                                            <dd
-                                                className={cn(
-                                                    'text-lg font-semibold',
-                                                    stats.overdue > 0 && 'text-red-600',
-                                                )}
-                                            >
-                                                {stats.overdue}
-                                            </dd>
-                                            <dt className="text-muted-foreground">Overdue</dt>
-                                        </div>
-                                    </dl>
-                                </div>
-                            )}
+                            <ProjectProgress color={project.color} />
                         </Deferred>
                     </Panel>
                 </Explain>
@@ -442,6 +402,43 @@ function Tasks({
                 </Explain>
             )}
         </section>
+    );
+}
+
+/** Reads the prop by name. `loading` is true while a live refresh or a partial reload brings a new value. */
+function ProjectProgress({ color }: { color: Project['color'] }) {
+    const { value: stats, loading } = useProp<ProjectStats>('stats');
+    if (!stats) return null;
+
+    return (
+        <div className="grid gap-3" aria-busy={loading}>
+            <div className="flex items-end justify-between">
+                <span className="text-3xl font-semibold tabular-nums">{stats.progress}%</span>
+                <span className="text-xs text-muted-foreground">computed {stats.computed_at}</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-muted">
+                <div
+                    className={cn('h-full bg-gradient-to-r transition-all', colorBar[color])}
+                    style={{ width: `${stats.progress}%` }}
+                />
+            </div>
+            <dl className="grid grid-cols-3 text-center text-xs">
+                <div>
+                    <dd className="text-lg font-semibold">{stats.total}</dd>
+                    <dt className="text-muted-foreground">Total</dt>
+                </div>
+                <div>
+                    <dd className="text-lg font-semibold">{stats.done}</dd>
+                    <dt className="text-muted-foreground">Done</dt>
+                </div>
+                <div>
+                    <dd className={cn('text-lg font-semibold', stats.overdue > 0 && 'text-red-600')}>
+                        {stats.overdue}
+                    </dd>
+                    <dt className="text-muted-foreground">Overdue</dt>
+                </div>
+            </dl>
+        </div>
     );
 }
 

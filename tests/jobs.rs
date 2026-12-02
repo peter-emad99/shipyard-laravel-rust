@@ -1,12 +1,13 @@
-use app::events::ProjectStatsCleared;
-use app::jobs::{ExportProject, ForgetProjectStats, RemindAssignee, SendDueReminders};
+use app::actions::project_stats;
+use app::events::ProjectStatsRefreshed;
+use app::jobs::{ExportProject, RefreshProjectStats, RemindAssignee, SendDueReminders};
 use app::models::{Project, Task, User};
 use app::notifications::DueSoonNotice;
 use laravel::model::create;
 use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
 use laravel::time::civil::Date;
-use laravel::{broadcast, cache, mail, notification, queue, storage};
+use laravel::{broadcast, mail, notification, queue, storage};
 
 #[laravel::test]
 async fn due_reminders_batch_one_job_per_assignee(app: Application) -> laravel::Result<()> {
@@ -67,15 +68,21 @@ async fn a_reminder_lists_the_assignees_tasks_due_tomorrow(app: Application) -> 
 }
 
 #[laravel::test]
-async fn forgetting_project_stats_clears_the_cached_value(app: Application) -> laravel::Result<()> {
+async fn refreshing_project_stats_caches_and_broadcasts_them(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_for(&owner).await?;
+    let tomorrow = laravel::now().date().tomorrow()?;
+    task(&project, &owner, "One", None, tomorrow).await?;
+
     let broadcasts = broadcast::fake();
-    let key = ForgetProjectStats::key(7);
-    cache::put(&key, 42, 10.minutes()).await?;
+    app.job(RefreshProjectStats { project_id: project.id })
+        .await
+        .assert_succeeded();
 
-    app.job(ForgetProjectStats { project_id: 7 }).await.assert_succeeded();
-
-    assert_eq!(cache::get::<i64>(&key).await?, None);
-    broadcasts.assert_broadcasted_where::<ProjectStatsCleared>(|event| event.payload["project_id"] == 7);
+    assert_eq!(project_stats::cached(project.id).await?.total, 1);
+    broadcasts.assert_broadcasted_where::<ProjectStatsRefreshed>(|event| {
+        event.payload["__inertia"]["props"]["stats"]["total"] == 1
+    });
 
     Ok(())
 }

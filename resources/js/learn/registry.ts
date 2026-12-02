@@ -481,16 +481,18 @@ export const topics: Topic[] = [
     },
     {
         id: 'projects.stats',
-        title: 'Deferred, cached, live stats with a debounced cache bust',
+        title: 'Stats pushed to every page by value',
         area: 'Projects',
         summary:
-            'Stats are deferred and cached for 10 minutes. Each task change dispatches `ForgetProjectStats`, a debounced job: a burst of 20 edits clears the cache once, then it broadcasts `ProjectStatsCleared`. The prop is live on that event and not on `TaskChanged`, which arrives before the cache is cleared and would fetch the old numbers again. Your own edits update the numbers at once.',
-        laravel: ['Debounced jobs', 'cache::remember / forget', 'Deferred + live props', 'Broadcasting from a job'],
-        inertia: ['<Deferred>', 'Live props', 'Optimistic updates'],
-        docs: [rust('queues'), rust('cache'), rust('inertia', 'deferred-props')],
+            'Stats are deferred and cached for 10 minutes. Each task change dispatches `RefreshProjectStats`, a debounced job: a burst of 20 edits computes them once. It broadcasts `ProjectStatsRefreshed`, whose `broadcast_props` holds the new value of the `stats` prop, so Inertia writes it into every open page and no browser asks the server. `useProp("stats")` reads a prop by name and says when it is loading. Your own edits update the numbers at once.',
+        laravel: ['Debounced jobs', 'cache::remember / put', 'broadcast_props', 'Broadcasting from a job'],
+        inertia: ['<Deferred>', 'Live props by value', 'useProp', 'Optimistic updates'],
+        docs: [rust('queues'), rust('cache'), rust('inertia', 'broadcast-new-values')],
         refs: [
-            { path: 'src/http/handlers/projects.rs', anchor: 'async fn stats_for' },
-            { path: 'src/jobs/forget_project_stats.rs', anchor: 'impl ForgetProjectStats {' },
+            { path: 'src/actions/project_stats.rs', anchor: 'pub async fn refresh(' },
+            { path: 'src/events/mod.rs', anchor: 'impl Broadcast for ProjectStatsRefreshed' },
+            { path: 'src/jobs/refresh_project_stats.rs', anchor: 'impl RefreshProjectStats {' },
+            { path: 'resources/js/pages/Projects/Show.tsx', anchor: 'function ProjectProgress(' },
             { path: 'resources/js/hooks/useTaskActions.ts', anchor: 'function withTasks(' },
         ],
     },
@@ -1136,7 +1138,7 @@ export const topics: Topic[] = [
         refs: [
             { path: 'src/http/handlers/reports.rs', anchor: 'pub async fn index' },
             { path: 'src/http/handlers/dashboard.rs', anchor: 'async fn insights_for' },
-            { path: 'src/http/handlers/projects.rs', anchor: 'async fn stats_for' },
+            { path: 'src/actions/project_stats.rs', anchor: 'async fn compute(' },
         ],
     },
     {
@@ -1481,7 +1483,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Data',
         feature: 'Cache & locks',
-        how: 'remember (stats), forget (debounced job), lock (exports)',
+        how: 'remember and put (stats), forget, lock (exports)',
         topics: ['dashboard.stats', 'projects.stats', 'projects.export'],
     },
     {
@@ -1517,7 +1519,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Async',
         feature: 'Debounced jobs & batches',
-        how: 'ForgetProjectStats debounce; due-reminder batch with callback',
+        how: 'RefreshProjectStats debounce; due-reminder batch with callback',
         topics: ['projects.stats', 'bg.batch'],
     },
     {

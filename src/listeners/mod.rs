@@ -10,7 +10,7 @@ use serde::Serialize;
 use crate::events::{
     CommentDeleted, CommentPosted, ProjectChanged, TaskAssigned, TaskChanged, TaskCompleted, TaskDeleted,
 };
-use crate::jobs::{DeliverWebhook, ForgetProjectStats};
+use crate::jobs::{DeliverWebhook, RefreshProjectStats};
 use crate::models::{Activity, Comment, Project, Task, User};
 use crate::notifications::TaskAssignedNotice;
 use crate::support::actor;
@@ -265,7 +265,7 @@ async fn broadcast_task(
     .to_others()
     .await?;
 
-    ForgetProjectStats {
+    RefreshProjectStats {
         project_id: task.project_id,
     }
     .dispatch()

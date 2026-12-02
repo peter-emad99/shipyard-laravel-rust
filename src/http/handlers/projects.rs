@@ -1,6 +1,6 @@
 use laravel::broadcast::Channel;
 use laravel::cache;
-use laravel::db::{self, col};
+use laravel::db;
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, joined, update};
@@ -8,9 +8,9 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::events::{ProjectChanged, ProjectStatsCleared, TaskChanged};
+use crate::actions::project_stats;
+use crate::events::{ProjectChanged, ProjectStatsRefreshed, TaskChanged};
 use crate::http::handlers::dashboard::{self, describe_activity};
-use crate::jobs::ForgetProjectStats;
 use crate::models::{Activity, MemberRole, Membership, Project, ProjectPolicy, Task, TaskStatus, User};
 use crate::support::ProjectArchived;
 
@@ -183,8 +183,8 @@ pub async fn page(
             })
             .live(inertia::on_channel::<TaskChanged>(channel.clone()))
             .throttle(1.seconds()),
-            stats => inertia::defer(async move || stats_for(project_id).await)
-                .live(inertia::on_channel::<ProjectStatsCleared>(channel.clone())),
+            stats => inertia::defer(async move || project_stats::cached(project_id).await)
+                .live(inertia::on_channel::<ProjectStatsRefreshed>(channel.clone())),
             activity => inertia::optional(async move || {
                 let project = Project::find_or_fail(project_id).await?;
                 let activities = Activity::query()
@@ -259,31 +259,6 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, project: Project)
     inertia::flash("toast", format!("Deleted “{name}”."))?;
 
     Ok(redirect!(index))
-}
-
-async fn stats_for(project_id: i64) -> laravel::Result<serde_json::Value> {
-    cache::remember(&ForgetProjectStats::key(project_id), 10.minutes(), async || {
-        let today = laravel::now().date();
-
-        let (total, done, overdue): (i64, i64, i64) = db::table("tasks")
-            .filter(col("project_id").eq(project_id))
-            .select((
-                col("*").count(),
-                col("completed_at").count(),
-                db::raw!("count(case when completed_at is null and due_on < {today} then 1 end)"),
-            ))
-            .sole()
-            .await?;
-
-        Ok::<_, laravel::Error>(json!({
-            "total": total,
-            "done": done,
-            "overdue": overdue,
-            "progress": (done * 100).checked_div(total).unwrap_or(0),
-            "computed_at": laravel::now().format("%H:%M:%S"),
-        }))
-    })
-    .await
 }
 
 fn remember_recent_project(session: &Session, project: &Project) {

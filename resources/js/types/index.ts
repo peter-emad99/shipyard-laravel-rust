@@ -81,7 +81,7 @@ export interface Task {
     comments_count?: number;
 }
 
-/** Built by `stats_for` in src/http/handlers/projects.rs. */
+/** Mirrors `ProjectStats` in src/actions/project_stats.rs. */
 export interface ProjectStats {
     total: number;
     done: number;
