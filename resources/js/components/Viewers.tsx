@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import { useEchoPresence } from '@laravel/echo-react';
 import { useEffect, useState } from 'react';
 
@@ -8,15 +9,22 @@ const realtime = Boolean(import.meta.env.VITE_REVERB_APP_KEY);
 
 /** Avatars of everyone currently looking at this project, from the `projects.{id}.viewers` presence channel. */
 export function Viewers({ projectId }: { projectId: number }) {
-    if (!realtime) {
-        return <span className="text-xs text-muted-foreground">Real-time is off (set VITE_REVERB_APP_KEY)</span>;
-    }
-
-    return <PresenceStack projectId={projectId} />;
+    // Fixed height so the header doesn't jump when the channel connects and avatars replace the text.
+    return (
+        <div className="flex h-7 items-center">
+            {realtime ? (
+                <PresenceStack key={projectId} projectId={projectId} />
+            ) : (
+                <span className="text-xs text-muted-foreground">Real-time is off (set VITE_REVERB_APP_KEY)</span>
+            )}
+        </div>
+    );
 }
 
 function PresenceStack({ projectId }: { projectId: number }) {
-    const [members, setMembers] = useState<UserSummary[]>([]);
+    const me = usePage().props.auth.user;
+    // Start with the current viewer so the stack renders at full size before `here` arrives.
+    const [members, setMembers] = useState<UserSummary[]>(me ? [me] : []);
     const { channel } = useEchoPresence(`projects.${projectId}.viewers`);
 
     useEffect(() => {

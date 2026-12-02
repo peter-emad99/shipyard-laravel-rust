@@ -1,0 +1,69 @@
+# docker compose up --build   →   http://localhost:8000  (test@example.com / password)
+x-shipyard: &shipyard
+    image: shipyard
+    restart: unless-stopped
+    init: true
+    volumes:
+        - storage:/app/storage
+    environment: &env
+        APP_NAME: Shipyard
+        APP_ENV: local
+        # Debug mode also enables the mail previews that Learning mode links to.
+        APP_DEBUG: 'true'
+        APP_URL: http://localhost:8000
+        LOG_CHANNEL: stderr
+        LOG_LEVEL: info
+        DB_CONNECTION: sqlite
+        DATABASE_URL: sqlite://storage/app/database.sqlite?mode=rwc
+        SESSION_DRIVER: database
+        CACHE_STORE: database
+        QUEUE_CONNECTION: database
+        MAIL_MAILER: log
+        MAIL_FROM_ADDRESS: hello@example.com
+        BROADCAST_CONNECTION: reverb
+        REVERB_APP_ID: shipyard
+        REVERB_APP_KEY: shipyard-key
+        REVERB_APP_SECRET: shipyard-secret
+        # Where the server publishes broadcasts (the browser uses localhost:8080, baked in at build time).
+        REVERB_HOST: reverb
+        REVERB_PORT: 8080
+        REVERB_SCHEME: http
+
+services:
+    app:
+        <<: *shipyard
+        build: .
+        command: serve
+        ports:
+            - '8000:8000'
+        healthcheck:
+            test: ['CMD', 'curl', '-fs', 'http://localhost:8000/up']
+            interval: 3s
+            timeout: 3s
+            retries: 40
+
+    queue:
+        <<: *shipyard
+        command: queue:work --queue default,webhooks,exports
+        depends_on:
+            app:
+                condition: service_healthy
+
+    scheduler:
+        <<: *shipyard
+        command: schedule:work
+        depends_on:
+            app:
+                condition: service_healthy
+
+    reverb:
+        <<: *shipyard
+        command: reverb:start
+        ports:
+            - '8080:8080'
+        depends_on:
+            app:
+                condition: service_healthy
+
+volumes:
+    storage:

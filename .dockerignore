@@ -1,0 +1,11 @@
+.git
+.env
+target
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+storage/app/*
+storage/logs/*
+!storage/app/.gitignore
+!storage/logs/.gitignore

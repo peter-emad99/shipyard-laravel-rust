@@ -2,7 +2,28 @@
 
 Shipyard is a real-time team task tracker that uses nearly every feature of Laravel for Rust and Inertia v3. Turn on **Learning mode** in the sidebar to see which framework features each part of the UI uses, read the real source code, and jump to the file and line. `/learn` has the full feature matrix.
 
-## Running it
+## Try it with Docker (no Rust or Node needed)
+
+```sh
+git clone https://github.com/peter-emad99/shipyard-laravel-rust.git
+cd shipyard-laravel-rust
+docker compose up --build
+```
+
+The first build compiles the Rust binary in release mode, so it takes a few minutes. After that, open http://localhost:8000 and log in as `test@example.com` / `password`.
+
+Compose starts four containers from one image, sharing a SQLite database in a volume:
+
+| Service     | Runs                         | Port |
+|-------------|------------------------------|------|
+| `app`       | web server (migrates and seeds on first boot) | 8000 |
+| `queue`     | `queue:work`                 |      |
+| `scheduler` | `schedule:work`              |      |
+| `reverb`    | `reverb:start` (WebSockets)  | 8080 |
+
+To see real-time updates, open the same project in a normal window and a private window, logged in as different users. Run console commands with `docker compose exec app laravel-rust <command>` (for example `tasks:overdue`). Sent mail is written to the log: `docker compose logs -f queue`. Start over with a fresh database: `docker compose down -v`.
+
+## Running it locally
 
 ```sh
 cargo run -- migrate:fresh --seed   # schema + demo workspace
