@@ -1,14 +1,15 @@
 import { CalendarClock } from 'lucide-react';
 
+import { Badge } from '@/components/ui/badge';
 import { cn } from 'cn';
 import { formatDate, isOverdue, priorityClasses, priorityLabel, statusClasses, statusLabel } from '@/lib/format';
 import type { Priority, TaskStatus } from '@/types';
 
 export function StatusBadge({ status, className }: { status: TaskStatus; className?: string }) {
     return (
-        <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', statusClasses[status], className)}>
+        <Badge variant="secondary" className={cn(statusClasses[status], className)}>
             {statusLabel(status)}
-        </span>
+        </Badge>
     );
 }
 

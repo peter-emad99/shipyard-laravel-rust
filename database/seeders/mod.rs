@@ -1,4 +1,4 @@
-use laravel::db::seeder;
+use laravel::db::{self, seeder, values};
 use laravel::model::{create, joined};
 use laravel::prelude::*;
 
@@ -153,6 +153,38 @@ pub async fn database() -> laravel::Result<()> {
         .state(move |task, fake| task.assignee_id(Some(assignees[fake.number(0..3u32) as usize])))
         .create()
         .await?;
+
+    Task::factory()
+        .done()
+        .count(20)
+        .for_(Task::project, &launch)
+        .for_(Task::creator, &admin)
+        .state(move |task, fake| {
+            task.assignee_id(Some(assignees[fake.number(0..3u32) as usize]))
+                .completed_at(laravel::now().minus((fake.number(0..14u32) as i64).days()))
+        })
+        .create()
+        .await?;
+
+    seed_snapshots(&launch).await
+}
+
+/// Two weeks of history for the Reports trend, which `SnapshotProjects` extends nightly...
+async fn seed_snapshots(project: &Project) -> laravel::Result<()> {
+    let today = laravel::now().date();
+
+    let rows: Vec<_> = (0..14_i64)
+        .map(|index| {
+            values! {
+                project_id: project.id,
+                day: today.minus((13 - index).days()),
+                open_tasks: 30 - index / 2,
+                done_tasks: 3 + index,
+            }
+        })
+        .collect();
+
+    db::table("project_snapshots").insert(rows).await?;
 
     Ok(())
 }

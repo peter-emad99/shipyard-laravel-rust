@@ -1,4 +1,5 @@
 use laravel::cache;
+use laravel::db::{self, Builder, col};
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
 use laravel::queue;
@@ -23,22 +24,13 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         .projects()
         .query()
         .filter(Project::active())
-        .pluck(Project::id)
-        .await?;
+        .select_column(Project::id);
     let insights = user.features().active(features::dashboard_insights).await?;
 
-    let stats = cache::remember(&format!("dashboard:{user_id}:stats"), 1.minutes(), async || {
+    let stats = cache::remember(&stats_key(user_id), 1.minutes(), async || {
         stats_for(user_id, &project_ids).await
     })
     .await?;
-
-    let due_soon = Task::query()
-        .filter(Task::assignee_id.eq(user_id) & Task::open())
-        .with(Task::project)
-        .order_by(Task::due_on)
-        .limit(6)
-        .get()
-        .await?;
 
     let feed_ids = project_ids.clone();
     let insight_ids = project_ids.clone();
@@ -47,10 +39,18 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
         "Dashboard",
         props! {
             stats,
-            due_soon,
-            activity => inertia::defer(async move || activity_for(&feed_ids).await).group("feed"),
+            due_soon => inertia::lazy(async move || {
+                Task::query()
+                    .filter(Task::assignee_id.eq(user_id) & Task::open())
+                    .with(Task::project)
+                    .order_by(Task::due_on)
+                    .limit(6)
+                    .get()
+                    .await
+            }),
+            activity => inertia::defer(async move || activity_for(feed_ids).await).group("feed"),
             if insights {
-                insights => inertia::defer(async move || insights_for(&insight_ids).await)
+                insights => inertia::defer(async move || insights_for(insight_ids).await)
                     .group("insights")
                     .rescue(),
             }
@@ -60,10 +60,15 @@ pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<P
     ))
 }
 
-async fn stats_for(user_id: i64, project_ids: &[i64]) -> laravel::Result<Stats> {
+pub fn stats_key(user_id: i64) -> String {
+    format!("dashboard:{user_id}:stats")
+}
+
+async fn stats_for(user_id: i64, project_ids: &Builder) -> laravel::Result<Stats> {
     let week_ago = laravel::now().minus(7.days()).timestamp();
 
-    let (open, overdue, done_this_week) = task::try_join!(
+    let (projects, open, overdue, done_this_week) = task::try_join!(
+        project_ids.count(),
         Task::query()
             .filter(Task::assignee_id.eq(user_id) & Task::open())
             .count(),
@@ -71,27 +76,27 @@ async fn stats_for(user_id: i64, project_ids: &[i64]) -> laravel::Result<Stats> 
             .filter(Task::assignee_id.eq(user_id) & Task::overdue())
             .count(),
         Task::query()
-            .filter(Task::project_id.is_in(project_ids.to_vec()) & Task::completed_at.gt(week_ago))
+            .filter(Task::project_id.is_in(project_ids.clone()) & Task::completed_at.gt(week_ago))
             .count(),
     )?;
 
     Ok(Stats {
-        projects: project_ids.len() as u64,
+        projects,
         open,
         overdue,
         done_this_week,
     })
 }
 
-async fn activity_for(project_ids: &[i64]) -> laravel::Result<Vec<serde_json::Value>> {
+async fn activity_for(project_ids: Builder) -> laravel::Result<Vec<serde_json::Value>> {
     let activities = Activity::query()
         .filter(
             Activity::subject
                 .of::<Task>()
-                .exists_where(Task::project_id.is_in(project_ids.to_vec()))
+                .exists_where(Task::project_id.is_in(project_ids.clone()))
                 | Activity::subject
                     .of::<Project>()
-                    .exists_where(Project::id.is_in(project_ids.to_vec())),
+                    .exists_where(Project::id.is_in(project_ids)),
         )
         .with((Activity::user, Activity::subject))
         .latest(Activity::created_at)
@@ -117,30 +122,28 @@ pub fn describe_activity(activity: &Activity) -> serde_json::Value {
     })
 }
 
-async fn insights_for(project_ids: &[i64]) -> laravel::Result<serde_json::Value> {
-    let ids = project_ids.to_vec();
+async fn insights_for(project_ids: Builder) -> laravel::Result<serde_json::Value> {
+    let counts: Vec<(TaskStatus, i64)> = db::table("tasks")
+        .filter(col("project_id").is_in(project_ids.clone()))
+        .select(("status", col("*").count()))
+        .group_by(["status"])
+        .get()
+        .await?;
 
-    let counts = task::map(
-        [
-            TaskStatus::Todo,
-            TaskStatus::InProgress,
-            TaskStatus::Review,
-            TaskStatus::Done,
-        ],
-        4,
-        async |status| {
-            let count = Task::query()
-                .filter(Task::project_id.is_in(ids.clone()) & Task::status.eq(status))
-                .count()
-                .await?;
+    let by_status = [
+        TaskStatus::Todo,
+        TaskStatus::InProgress,
+        TaskStatus::Review,
+        TaskStatus::Done,
+    ]
+    .map(|status| {
+        let count = counts.iter().find(|row| row.0 == status).map_or(0, |row| row.1);
 
-            Ok::<_, laravel::Error>(json!({ "status": status, "count": count }))
-        },
-    )
-    .await?;
+        json!({ "status": status, "count": count })
+    });
 
     let busiest = Project::query()
-        .filter(Project::id.is_in(ids.clone()))
+        .filter(Project::id.is_in(project_ids))
         .with_count(Project::open_tasks)
         .order_by(Project::open_tasks.count().desc())
         .limit(3)
@@ -150,7 +153,7 @@ async fn insights_for(project_ids: &[i64]) -> laravel::Result<serde_json::Value>
         .map(|project| json!({ "name": project.name, "slug": project.slug, "open": project.open_tasks.count() }))
         .collect::<Vec<_>>();
 
-    Ok(json!({ "by_status": counts, "busiest": busiest }))
+    Ok(json!({ "by_status": by_status, "busiest": busiest }))
 }
 
 async fn pulse() -> laravel::Result<serde_json::Value> {

@@ -5,7 +5,7 @@ mod promote_user;
 
 use laravel::schedule::{self, Schedule};
 
-use crate::jobs::SendDueReminders;
+use crate::jobs::{SendDueReminders, SnapshotProjects};
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
@@ -13,6 +13,12 @@ fn schedule(schedule: &mut Schedule) {
         .job(SendDueReminders)
         .daily_at("08:00")
         .name("due-reminders")
+        .on_one_runner();
+
+    schedule
+        .job(SnapshotProjects)
+        .daily_at("23:55")
+        .name("project-snapshots")
         .on_one_runner();
 
     schedule.command("tasks:overdue --quiet").hourly().without_overlapping();

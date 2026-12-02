@@ -4,6 +4,7 @@ use laravel::notification;
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
 use laravel::storage;
+use laravel::stream::TryStreamExt;
 
 use crate::mail::ExportReady;
 use crate::models::{Project, Task, User};
@@ -61,16 +62,14 @@ impl ExportProject {
     async fn write_csv(&self) -> laravel::Result<String> {
         let project = Project::find_or_fail(self.project_id).await?;
 
-        let tasks = Task::query()
+        let mut tasks = Task::query()
             .filter(Task::project_id.eq(project.id))
             .with(Task::assignee)
-            .order_by(Task::id)
-            .get()
-            .await?;
+            .lazy_by_id(500);
 
         let mut csv = String::from("id,title,status,priority,assignee,due_on,completed_at\n");
 
-        for task in &tasks {
+        while let Some(task) = tasks.try_next().await? {
             let assignee = task.assignee.as_ref().map(|user| user.name.as_str()).unwrap_or("");
 
             csv.push_str(&format!(

@@ -1,5 +1,8 @@
 import type * as React from 'react';
 
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from 'cn';
+
 export function PageHeader({
     title,
     description,
@@ -20,15 +23,11 @@ export function PageHeader({
     );
 }
 
-export function Skeleton({ className = 'h-4 w-full' }: { className?: string }) {
-    return <div className={`animate-pulse rounded-md bg-muted ${className}`} />;
-}
-
 export function Panel({
     title,
     action,
     children,
-    className = '',
+    className,
 }: {
     title?: React.ReactNode;
     action?: React.ReactNode;
@@ -36,14 +35,18 @@ export function Panel({
     className?: string;
 }) {
     return (
-        <section className={`rounded-xl border bg-card text-card-foreground shadow-sm ${className}`}>
+        <Card className={cn('gap-0 overflow-hidden py-0', className)}>
             {title && (
-                <header className="flex items-center justify-between gap-2 border-b px-4 py-3">
-                    <h2 className="text-sm font-semibold">{title}</h2>
+                <CardHeader className="flex items-center justify-between gap-2 border-b px-4 py-3 [.border-b]:pb-3">
+                    <CardTitle className="text-sm">
+                        <h2>{title}</h2>
+                    </CardTitle>
                     {action}
-                </header>
+                </CardHeader>
             )}
-            <div className="p-4">{children}</div>
-        </section>
+            <CardContent className="p-4">{children}</CardContent>
+        </Card>
     );
 }
+
+export { Skeleton } from '@/components/ui/skeleton';

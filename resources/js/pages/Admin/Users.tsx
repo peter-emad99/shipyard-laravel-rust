@@ -4,7 +4,9 @@ import { useState, type FormEvent } from 'react';
 import { Avatar } from '@/components/Avatar';
 import { PageHeader } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Explain } from '@/learn/Explain';
 import type { Paginator, User } from '@/types';
 
@@ -31,19 +33,19 @@ export default function Users({ users, filters }: { users: Paginator<Row>; filte
                     />
                 </form>
                 <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                    <table className="w-full text-sm">
-                        <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                            <tr>
-                                <th className="px-4 py-2 font-medium">User</th>
-                                <th className="px-4 py-2 font-medium">Projects</th>
-                                <th className="px-4 py-2 font-medium">Assigned tasks</th>
-                                <th className="px-4 py-2 font-medium">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
+                    <Table>
+                        <TableHeader className="bg-muted/40 text-xs">
+                            <TableRow>
+                                <TableHead className="px-4 py-2 font-medium">User</TableHead>
+                                <TableHead className="px-4 py-2 font-medium">Projects</TableHead>
+                                <TableHead className="px-4 py-2 font-medium">Assigned tasks</TableHead>
+                                <TableHead className="px-4 py-2 font-medium">Status</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {users.data.map((user) => (
-                                <tr key={user.id}>
-                                    <td className="px-4 py-2.5">
+                                <TableRow key={user.id}>
+                                    <TableCell className="px-4 py-2.5">
                                         <span className="flex items-center gap-2">
                                             <Avatar user={user} />
                                             <span>
@@ -51,27 +53,21 @@ export default function Users({ users, filters }: { users: Paginator<Row>; filte
                                                 <span className="text-xs text-muted-foreground">{user.email}</span>
                                             </span>
                                         </span>
-                                    </td>
-                                    <td className="px-4 py-2.5 tabular-nums">{user.projects_count}</td>
-                                    <td className="px-4 py-2.5 tabular-nums">{user.assigned_tasks_count}</td>
-                                    <td className="px-4 py-2.5">
+                                    </TableCell>
+                                    <TableCell className="px-4 py-2.5 tabular-nums">{user.projects_count}</TableCell>
+                                    <TableCell className="px-4 py-2.5 tabular-nums">
+                                        {user.assigned_tasks_count}
+                                    </TableCell>
+                                    <TableCell className="px-4 py-2.5">
                                         <span className="flex gap-1">
-                                            {user.is_admin && (
-                                                <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800">
-                                                    admin
-                                                </span>
-                                            )}
-                                            {!user.email_verified_at && (
-                                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
-                                                    unverified
-                                                </span>
-                                            )}
+                                            {user.is_admin && <Badge>admin</Badge>}
+                                            {!user.email_verified_at && <Badge variant="outline">unverified</Badge>}
                                         </span>
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             ))}
-                        </tbody>
-                    </table>
+                        </TableBody>
+                    </Table>
                 </div>
                 <Pagination paginator={users} />
             </Explain>

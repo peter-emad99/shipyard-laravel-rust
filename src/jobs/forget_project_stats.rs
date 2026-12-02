@@ -1,7 +1,10 @@
 use laravel::cache;
 use laravel::queue::{Queueable, job};
 
-/// Clears a project's cached stats. Debounced, so a burst of task edits clears the cache once...
+use crate::events::ProjectStatsCleared;
+
+/// Clears a project's cached stats, then tells open pages to ask for fresh ones. Debounced, so a
+/// burst of task edits does it once...
 #[derive(Queueable)]
 pub struct ForgetProjectStats {
     pub project_id: i64,
@@ -16,7 +19,11 @@ impl ForgetProjectStats {
     async fn handle(self) -> laravel::Result<()> {
         cache::forget(&Self::key(self.project_id)).await?;
 
-        Ok(())
+        ProjectStatsCleared {
+            project_id: self.project_id,
+        }
+        .dispatch()
+        .await
     }
 }
 

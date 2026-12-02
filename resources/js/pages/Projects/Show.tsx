@@ -1,37 +1,70 @@
-import { Deferred, Form, Link, usePage, WhenVisible } from '@inertiajs/react';
-import { Archive, ArchiveRestore, Columns3, Download, MessageSquare, Pencil, Trash2, UserMinus } from 'lucide-react';
+import { Deferred, Form, Link, router, usePage, WhenMounted, WhenVisible } from '@inertiajs/react';
+import {
+    Archive,
+    ArchiveRestore,
+    Columns3,
+    Download,
+    List,
+    Pencil,
+    Plus,
+    Search,
+    Trash2,
+    UserMinus,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
 
 import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
 import { Avatar } from '@/components/Avatar';
-import { Field, Select, Textarea } from '@/components/Field';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { OptionSelect } from '@/components/OptionSelect';
 import { Panel, Skeleton } from '@/components/PageHeader';
-import { DueDate, PriorityLabel, StatusBadge } from '@/components/TaskBadges';
+import { NewTaskDialog } from '@/components/tasks/NewTaskDialog';
+import { statusOptions } from '@/components/tasks/options';
+import { TaskBoard } from '@/components/tasks/TaskBoard';
+import { TaskTable } from '@/components/tasks/TaskTable';
 import { Viewers } from '@/components/Viewers';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useLiveEvent } from '@/hooks/useLiveEvent';
+import { useTaskActions } from '@/hooks/useTaskActions';
 import { Explain } from '@/learn/Explain';
-import { colorBar, priorities, statuses } from '@/lib/format';
-import type { ActivityEntry, MemberRole, Project, Task, TaskStatus, UserSummary } from '@/types';
+import { colorBar } from '@/lib/format';
+import type {
+    ActivityEntry,
+    ChangeEvent,
+    MemberRole,
+    Project,
+    ProjectStats,
+    Task,
+    TaskStatus,
+    UserSummary,
+} from '@/types';
 import { cn } from 'cn';
 
 interface Props {
+    view: 'list' | 'board';
     project: Project;
     role: MemberRole | null;
     can: { update: boolean; manage: boolean };
     members: { user: UserSummary; role: MemberRole }[];
     filters: { status: TaskStatus | null };
     tasks: Task[];
-    stats?: { total: number; done: number; overdue: number; progress: number; computed_at: string };
+    stats?: ProjectStats;
     activity?: ActivityEntry[];
 }
 
-export default function Show({ project, role, can, members, filters, tasks, stats, activity }: Props) {
-    const { features } = usePage().props;
+export default function Show({ view, project, role, can, members, filters, tasks, stats, activity }: Props) {
     const base = `/projects/${project.slug}`;
     const archived = project.archived_at !== null;
 
     return (
         <>
+            <WhenMounted fallback={null}>
+                <TeammateToasts projectId={project.id} />
+            </WhenMounted>
             <header className="overflow-hidden rounded-xl border bg-card shadow-sm">
                 <div className={cn('h-2 bg-gradient-to-r', colorBar[project.color])} />
                 <div className="flex flex-wrap items-start justify-between gap-4 p-5">
@@ -40,14 +73,10 @@ export default function Show({ project, role, can, members, filters, tasks, stat
                             <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
                             {role && (
                                 <Explain id="projects.policy" inline>
-                                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs">You are {role}</span>
+                                    <Badge variant="secondary">You are {role}</Badge>
                                 </Explain>
                             )}
-                            {archived && (
-                                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">
-                                    Archived
-                                </span>
-                            )}
+                            {archived && <Badge variant="outline">Archived</Badge>}
                         </div>
                         <p className="text-sm text-muted-foreground">{project.description}</p>
                         <Explain id="projects.presence" className="mt-2 w-fit pt-1">
@@ -55,235 +84,360 @@ export default function Show({ project, role, can, members, filters, tasks, stat
                         </Explain>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        {features.kanban_board === true ? (
-                            <Link
-                                href={`${base}/board`}
-                                prefetch
-                                className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
-                            >
-                                <Columns3 className="size-4" /> Board
-                            </Link>
-                        ) : (
-                            <Link
-                                href={`${base}/board`}
-                                className="inline-flex items-center gap-1.5 rounded-md border border-dashed px-3 py-1.5 text-sm text-muted-foreground"
-                                title="Behind the kanban_board flag"
-                            >
-                                <Columns3 className="size-4" /> Board (flagged)
-                            </Link>
-                        )}
                         <Explain id="projects.export" inline>
-                            <Form action={`${base}/export`} method="post" options={{ preserveScroll: true }}>
+                            <Form
+                                action={`${base}/export`}
+                                method="post"
+                                options={{ async: true, only: ['project'], preserveScroll: true }}
+                            >
                                 {({ processing }) => (
-                                    <button
-                                        type="submit"
-                                        disabled={processing}
-                                        className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
-                                    >
-                                        <Download className="size-4" /> Export CSV
-                                    </button>
+                                    <Button type="submit" variant="outline" size="sm" disabled={processing}>
+                                        <Download /> Export CSV
+                                    </Button>
                                 )}
                             </Form>
                         </Explain>
                         {can.update && (
-                            <Link
-                                href={`${base}/edit`}
-                                className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
-                            >
-                                <Pencil className="size-4" /> Edit
-                            </Link>
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={`${base}/edit`} prefetch>
+                                    <Pencil /> Edit
+                                </Link>
+                            </Button>
                         )}
                         {can.manage && (
                             <Explain id="projects.archive" inline>
-                                <Link
-                                    href={`${base}/archive`}
-                                    method={archived ? 'delete' : 'post'}
-                                    as="button"
-                                    className="inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm hover:bg-accent"
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                        router.visit(`${base}/archive`, { method: archived ? 'delete' : 'post' })
+                                    }
                                 >
-                                    {archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
+                                    {archived ? <ArchiveRestore /> : <Archive />}
                                     {archived ? 'Restore' : 'Archive'}
-                                </Link>
+                                </Button>
                             </Explain>
                         )}
                         {can.manage && (
-                            <Link
-                                href={base}
-                                method="delete"
-                                as="button"
-                                onBefore={() => confirm(`Delete “${project.name}” and all of its tasks?`)}
-                                className="inline-flex items-center gap-1.5 rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50"
+                            <ConfirmDialog
+                                title={`Delete “${project.name}”?`}
+                                description="All of its tasks, comments and files are deleted too. This can’t be undone."
+                                onConfirm={() => router.delete(base)}
                             >
-                                <Trash2 className="size-4" />
-                            </Link>
+                                <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    aria-label="Delete project"
+                                    className="text-destructive hover:text-destructive"
+                                >
+                                    <Trash2 />
+                                </Button>
+                            </ConfirmDialog>
                         )}
                     </div>
                 </div>
             </header>
 
-            <div className="grid gap-6 xl:grid-cols-3">
-                <div className="grid content-start gap-6 xl:col-span-2">
-                    <Explain id="projects.tasks">
-                        <Panel
-                            title={`Tasks (${tasks.length})`}
-                            action={
-                                <div className="flex gap-1 text-xs">
-                                    <FilterLink base={base} status={null} current={filters.status} label="All" />
-                                    {statuses.map((status) => (
-                                        <FilterLink
-                                            key={status.value}
-                                            base={base}
-                                            status={status.value}
-                                            current={filters.status}
-                                            label={status.label}
-                                        />
-                                    ))}
-                                </div>
-                            }
-                        >
-                            {tasks.length === 0 ? (
-                                <p className="py-6 text-center text-sm text-muted-foreground">No tasks here yet.</p>
-                            ) : (
-                                <ul className="-my-2 divide-y">
-                                    {tasks.map((task) => (
-                                        <TaskRow key={task.id} task={task} canComplete={can.update} />
-                                    ))}
-                                </ul>
-                            )}
-                        </Panel>
-                    </Explain>
+            <Tasks
+                key={project.id}
+                view={view}
+                project={project}
+                members={members}
+                tasks={tasks}
+                initialStatus={filters.status}
+                canEdit={can.update && !archived}
+                canManage={can.manage}
+            />
 
-                    {can.update && !archived && (
-                        <Explain id="projects.new-task">
-                            <Panel title="Add a task">
-                                <NewTaskForm base={base} members={members.map((m) => m.user)} />
-                            </Panel>
-                        </Explain>
-                    )}
-                </div>
-
-                <div className="grid content-start gap-6">
-                    <Explain id="projects.stats">
-                        <Panel title="Progress">
-                            <Deferred data="stats" fallback={<StatsSkeleton />}>
-                                {stats && (
-                                    <div className="grid gap-3">
-                                        <div className="flex items-end justify-between">
-                                            <span className="text-3xl font-semibold tabular-nums">
-                                                {stats.progress}%
-                                            </span>
-                                            <span className="text-xs text-muted-foreground">
-                                                computed {stats.computed_at}
-                                            </span>
-                                        </div>
-                                        <div className="h-2 overflow-hidden rounded-full bg-muted">
-                                            <div
-                                                className={cn(
-                                                    'h-full bg-gradient-to-r transition-all',
-                                                    colorBar[project.color],
-                                                )}
-                                                style={{ width: `${stats.progress}%` }}
-                                            />
-                                        </div>
-                                        <dl className="grid grid-cols-3 text-center text-xs">
-                                            <div>
-                                                <dd className="text-lg font-semibold">{stats.total}</dd>
-                                                <dt className="text-muted-foreground">Total</dt>
-                                            </div>
-                                            <div>
-                                                <dd className="text-lg font-semibold">{stats.done}</dd>
-                                                <dt className="text-muted-foreground">Done</dt>
-                                            </div>
-                                            <div>
-                                                <dd
-                                                    className={cn(
-                                                        'text-lg font-semibold',
-                                                        stats.overdue > 0 && 'text-red-600',
-                                                    )}
-                                                >
-                                                    {stats.overdue}
-                                                </dd>
-                                                <dt className="text-muted-foreground">Overdue</dt>
-                                            </div>
-                                        </dl>
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 xl:grid-cols-3">
+                <Explain id="projects.stats">
+                    <Panel title="Progress">
+                        <Deferred data="stats" fallback={<StatsSkeleton />}>
+                            {stats && (
+                                <div className="grid gap-3">
+                                    <div className="flex items-end justify-between">
+                                        <span className="text-3xl font-semibold tabular-nums">{stats.progress}%</span>
+                                        <span className="text-xs text-muted-foreground">
+                                            computed {stats.computed_at}
+                                        </span>
                                     </div>
-                                )}
-                            </Deferred>
-                        </Panel>
-                    </Explain>
-
-                    <Explain id="projects.members">
-                        <Panel title={`Members (${members.length})`}>
-                            <ul className="grid gap-2">
-                                {members.map(({ user, role: memberRole }) => (
-                                    <li key={user.id} className="flex items-center gap-2 text-sm">
-                                        <Avatar user={user} />
-                                        <span className="min-w-0 flex-1 truncate">{user.name}</span>
-                                        <span className="text-xs text-muted-foreground capitalize">{memberRole}</span>
-                                        {can.manage && memberRole !== 'owner' && (
-                                            <Link
-                                                href={`${base}/members/${user.id}`}
-                                                method="delete"
-                                                as="button"
-                                                preserveScroll
-                                                className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-red-600"
-                                                title="Remove"
-                                            >
-                                                <UserMinus className="size-3.5" />
-                                            </Link>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                            {can.manage && (
-                                <Form
-                                    action={`${base}/members`}
-                                    method="post"
-                                    errorBag="invite"
-                                    resetOnSuccess
-                                    options={{ preserveScroll: true }}
-                                    className="mt-4 grid gap-2 border-t pt-4"
-                                >
-                                    {({ errors, processing }) => (
-                                        <>
-                                            <div className="flex gap-2">
-                                                <Input
-                                                    name="email"
-                                                    type="email"
-                                                    placeholder="teammate@example.com"
-                                                    aria-invalid={Boolean(errors.email)}
-                                                />
-                                                <Select name="role" defaultValue="editor" className="w-28">
-                                                    <option value="editor">Editor</option>
-                                                    <option value="viewer">Viewer</option>
-                                                    <option value="owner">Owner</option>
-                                                </Select>
-                                            </div>
-                                            {(errors.email || errors.role) && (
-                                                <p className="text-xs text-destructive">
-                                                    {errors.email ?? errors.role}
-                                                </p>
+                                    <div className="h-2 overflow-hidden rounded-full bg-muted">
+                                        <div
+                                            className={cn(
+                                                'h-full bg-gradient-to-r transition-all',
+                                                colorBar[project.color],
                                             )}
-                                            <Button type="submit" size="sm" variant="outline" disabled={processing}>
-                                                Invite
-                                            </Button>
-                                        </>
-                                    )}
-                                </Form>
+                                            style={{ width: `${stats.progress}%` }}
+                                        />
+                                    </div>
+                                    <dl className="grid grid-cols-3 text-center text-xs">
+                                        <div>
+                                            <dd className="text-lg font-semibold">{stats.total}</dd>
+                                            <dt className="text-muted-foreground">Total</dt>
+                                        </div>
+                                        <div>
+                                            <dd className="text-lg font-semibold">{stats.done}</dd>
+                                            <dt className="text-muted-foreground">Done</dt>
+                                        </div>
+                                        <div>
+                                            <dd
+                                                className={cn(
+                                                    'text-lg font-semibold',
+                                                    stats.overdue > 0 && 'text-red-600',
+                                                )}
+                                            >
+                                                {stats.overdue}
+                                            </dd>
+                                            <dt className="text-muted-foreground">Overdue</dt>
+                                        </div>
+                                    </dl>
+                                </div>
                             )}
-                        </Panel>
-                    </Explain>
+                        </Deferred>
+                    </Panel>
+                </Explain>
 
-                    <Explain id="projects.activity">
-                        <Panel title="Recent activity">
-                            <WhenVisible data="activity" buffer={100} fallback={<FeedSkeleton />}>
+                <Explain id="projects.members">
+                    <Panel title={`Members (${members.length})`}>
+                        <ul className="grid gap-2">
+                            {members.map(({ user, role: memberRole }) => (
+                                <li key={user.id} className="flex items-center gap-2 text-sm">
+                                    <Avatar user={user} />
+                                    <span className="min-w-0 flex-1 truncate">{user.name}</span>
+                                    <span className="text-xs text-muted-foreground capitalize">{memberRole}</span>
+                                    {can.manage && memberRole !== 'owner' && (
+                                        <ConfirmDialog
+                                            title={`Remove ${user.name}?`}
+                                            description="They lose access to this project right away."
+                                            action="Remove"
+                                            onConfirm={() =>
+                                                router.delete(`${base}/members/${user.id}`, {
+                                                    preserveScroll: true,
+                                                    only: ['members'],
+                                                    optimistic: (props) => ({
+                                                        members: (props.members as Props['members']).filter(
+                                                            (member) => member.user.id !== user.id,
+                                                        ),
+                                                    }),
+                                                })
+                                            }
+                                        >
+                                            <Button variant="ghost" size="icon-xs" aria-label={`Remove ${user.name}`}>
+                                                <UserMinus />
+                                            </Button>
+                                        </ConfirmDialog>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                        {can.manage && (
+                            <Form
+                                action={`${base}/members`}
+                                method="post"
+                                errorBag="invite"
+                                resetOnSuccess
+                                options={{ async: true, only: ['members'], preserveScroll: true }}
+                                className="mt-4 grid gap-2 border-t pt-4"
+                            >
+                                {({ errors, processing }) => (
+                                    <>
+                                        <div className="flex gap-2">
+                                            <Input
+                                                name="email"
+                                                type="email"
+                                                placeholder="teammate@example.com"
+                                                aria-invalid={Boolean(errors.email)}
+                                            />
+                                            <div className="w-32 shrink-0">
+                                                <OptionSelect
+                                                    name="role"
+                                                    defaultValue="editor"
+                                                    aria-label="Role"
+                                                    options={[
+                                                        { value: 'editor', label: 'Editor' },
+                                                        { value: 'viewer', label: 'Viewer' },
+                                                    ]}
+                                                />
+                                            </div>
+                                        </div>
+                                        {(errors.email || errors.role) && (
+                                            <p className="text-xs text-destructive">{errors.email ?? errors.role}</p>
+                                        )}
+                                        <Button type="submit" size="sm" variant="outline" disabled={processing}>
+                                            Invite
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        )}
+                    </Panel>
+                </Explain>
+
+                <Explain id="projects.activity">
+                    <Panel title="Recent activity">
+                        {/* One height while loading, loaded and growing, so the page never moves. */}
+                        <div className="h-96 overflow-y-auto [scrollbar-gutter:stable]">
+                            <WhenVisible data="activity" buffer={300} fallback={<FeedSkeleton rows={8} />}>
                                 <ActivityFeed entries={activity ?? []} />
                             </WhenVisible>
-                        </Panel>
-                    </Explain>
-                </div>
+                        </div>
+                    </Panel>
+                </Explain>
             </div>
         </>
+    );
+}
+
+/** Says what a teammate just did. The live props refresh the page itself. */
+function TeammateToasts({ projectId }: { projectId: number }) {
+    const me = usePage().props.auth.user;
+
+    const announce = (event: ChangeEvent) => {
+        if (event.summary && event.actor_id !== me?.id) toast(`${event.actor ?? 'Someone'} ${event.summary}`);
+    };
+
+    useLiveEvent<ChangeEvent>(`projects.${projectId}`, 'TaskChanged', announce);
+    useLiveEvent<ChangeEvent>(`projects.${projectId}`, 'ProjectChanged', announce);
+
+    return null;
+}
+
+function Tasks({
+    view,
+    project,
+    members,
+    tasks,
+    initialStatus,
+    canEdit,
+    canManage,
+}: {
+    view: Props['view'];
+    project: Project;
+    members: Props['members'];
+    tasks: Task[];
+    initialStatus: TaskStatus | null;
+    canEdit: boolean;
+    canManage: boolean;
+}) {
+    const { features } = usePage().props;
+    const base = `/projects/${project.slug}`;
+    const people = useMemo(() => members.map((member) => member.user), [members]);
+    const actions = useTaskActions(base, people);
+    const [status, setStatus] = useState(initialStatus);
+    const [search, setSearch] = useState('');
+
+    const visible = useMemo(() => {
+        const needle = search.trim().toLowerCase();
+        return tasks.filter(
+            (task) =>
+                (view === 'board' || !status || task.status === status) &&
+                (!needle || task.title.toLowerCase().includes(needle)),
+        );
+    }, [tasks, status, search, view]);
+
+    // The same page component renders both views, so `optimistic` can switch before the server answers.
+    const show = (next: string) =>
+        router.visit(next === 'board' ? `${base}/board` : base, {
+            only: ['view', 'tasks'],
+            preserveState: true,
+            preserveScroll: true,
+            optimistic: () => ({ view: next }),
+        });
+
+    // Every task is already here, so filtering only rewrites the URL to keep the link shareable.
+    const filter = (next: string) => {
+        const value = (next || null) as TaskStatus | null;
+        setStatus(value);
+        router.replace({
+            url: value ? `${base}?status=${value}` : base,
+            preserveState: true,
+            preserveScroll: true,
+        });
+    };
+
+    return (
+        <section className="grid grid-cols-1 gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <Tabs value={view} onValueChange={show}>
+                    <TabsList>
+                        <TabsTrigger value="list">
+                            <List /> List
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="board"
+                            disabled={features.kanban_board !== true}
+                            title={features.kanban_board === true ? undefined : 'Behind the kanban_board feature flag'}
+                        >
+                            <Columns3 /> Board
+                        </TabsTrigger>
+                    </TabsList>
+                </Tabs>
+                <div className="relative min-w-40 flex-1 sm:max-w-64">
+                    <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <Input
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder="Filter tasks…"
+                        aria-label="Filter tasks"
+                        className="bg-card pl-9"
+                    />
+                </div>
+                {view === 'list' && (
+                    <OptionSelect
+                        options={[{ value: '', label: 'Any status' }, ...statusOptions]}
+                        value={status ?? ''}
+                        onValueChange={filter}
+                        aria-label="Status"
+                        className="w-40 bg-card"
+                    />
+                )}
+                <span className="text-sm text-muted-foreground tabular-nums">
+                    {visible.length === tasks.length ? tasks.length : `${visible.length} of ${tasks.length}`}{' '}
+                    {tasks.length === 1 ? 'task' : 'tasks'}
+                </span>
+                {canEdit && (
+                    <div className="ml-auto">
+                        <Explain id="projects.new-task" inline>
+                            <NewTaskDialog
+                                members={people}
+                                onAdd={(task, onError) => actions.add(task, project.id, onError)}
+                            >
+                                <Button>
+                                    <Plus /> Add task
+                                </Button>
+                            </NewTaskDialog>
+                        </Explain>
+                    </div>
+                )}
+            </div>
+
+            {view === 'board' ? (
+                <Explain id="projects.board">
+                    <TaskBoard
+                        tasks={visible}
+                        project={project}
+                        canEdit={canEdit}
+                        canManage={canManage}
+                        actions={actions}
+                    />
+                </Explain>
+            ) : (
+                <Explain id="projects.tasks">
+                    <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
+                        <TaskTable
+                            tasks={visible}
+                            project={project}
+                            members={people}
+                            canEdit={canEdit}
+                            canManage={canManage}
+                            filtered={visible.length < tasks.length}
+                            newStatus={status ?? 'todo'}
+                            actions={actions}
+                        />
+                    </div>
+                </Explain>
+            )}
+        </section>
     );
 }
 
@@ -309,136 +463,5 @@ function StatsSkeleton() {
                 ))}
             </div>
         </div>
-    );
-}
-
-function FilterLink({
-    base,
-    status,
-    current,
-    label,
-}: {
-    base: string;
-    status: TaskStatus | null;
-    current: TaskStatus | null;
-    label: string;
-}) {
-    return (
-        <Link
-            href={status ? `${base}?status=${status}` : base}
-            only={['tasks', 'filters']}
-            preserveState
-            preserveScroll
-            className={cn('rounded-md px-2 py-1 hover:bg-accent', current === status && 'bg-muted font-medium')}
-        >
-            {label}
-        </Link>
-    );
-}
-
-function TaskRow({ task, canComplete }: { task: Task; canComplete: boolean }) {
-    const done = task.status === 'done';
-
-    return (
-        <li className="flex items-center gap-3 py-2.5">
-            {canComplete ? (
-                <Link
-                    href={`/tasks/${task.id}/completion`}
-                    method={done ? 'delete' : 'post'}
-                    as="button"
-                    preserveScroll
-                    title={done ? 'Reopen' : 'Complete'}
-                    className={cn(
-                        'flex size-5 shrink-0 items-center justify-center rounded-full border-2 text-[10px] transition',
-                        done
-                            ? 'border-emerald-500 bg-emerald-500 text-white'
-                            : 'border-zinc-300 hover:border-emerald-500',
-                    )}
-                >
-                    {done && '✓'}
-                </Link>
-            ) : (
-                <span
-                    className={cn('size-5 shrink-0 rounded-full border-2', done && 'border-emerald-500 bg-emerald-500')}
-                />
-            )}
-            <Link href={`/tasks/${task.id}`} prefetch className="min-w-0 flex-1">
-                <span
-                    className={cn(
-                        'block truncate text-sm font-medium hover:underline',
-                        done && 'text-muted-foreground line-through',
-                    )}
-                >
-                    {task.title}
-                </span>
-                <span className="flex items-center gap-3">
-                    <PriorityLabel priority={task.priority} />
-                    <DueDate due={task.due_on} completed={task.completed_at} />
-                    {(task.comments_count ?? 0) > 0 && (
-                        <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                            <MessageSquare className="size-3" /> {task.comments_count}
-                        </span>
-                    )}
-                </span>
-            </Link>
-            {task.assignee && <Avatar user={task.assignee} />}
-            <StatusBadge status={task.status} />
-        </li>
-    );
-}
-
-function NewTaskForm({ base, members }: { base: string; members: UserSummary[] }) {
-    return (
-        <Form
-            action={`${base}/tasks`}
-            method="post"
-            errorBag="task"
-            resetOnSuccess
-            options={{ preserveScroll: true }}
-            transform={(data) => ({
-                ...data,
-                due_on: data.due_on || null,
-                assignee_id: data.assignee_id ? Number(data.assignee_id) : null,
-            })}
-            className="grid gap-3"
-        >
-            {({ errors, processing }) => (
-                <>
-                    <Field label="Title" error={errors.title}>
-                        <Input name="title" placeholder="What needs doing?" />
-                    </Field>
-                    <Field label="Details" error={errors.body}>
-                        <Textarea name="body" className="min-h-16" />
-                    </Field>
-                    <div className="grid gap-3 sm:grid-cols-3">
-                        <Field label="Priority" error={errors.priority}>
-                            <Select name="priority" defaultValue="medium">
-                                {priorities.map((p) => (
-                                    <option key={p.value} value={p.value}>
-                                        {p.label}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
-                        <Field label="Due" error={errors.due_on}>
-                            <Input type="date" name="due_on" />
-                        </Field>
-                        <Field label="Assignee" error={errors.assignee_id}>
-                            <Select name="assignee_id" defaultValue="">
-                                <option value="">Unassigned</option>
-                                {members.map((member) => (
-                                    <option key={member.id} value={member.id}>
-                                        {member.name}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
-                    </div>
-                    <Button type="submit" disabled={processing} className="justify-self-start">
-                        Add task
-                    </Button>
-                </>
-            )}
-        </Form>
     );
 }

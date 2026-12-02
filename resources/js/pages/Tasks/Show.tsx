@@ -1,18 +1,28 @@
-import { Form, Link, useForm } from '@inertiajs/react';
+import { Deferred, Form, Link, router, useForm, WhenMounted } from '@inertiajs/react';
 import { useEchoPresence } from '@laravel/echo-react';
 import { CheckCircle2, Download, Paperclip, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 import { Avatar } from '@/components/Avatar';
 import { LocalTime } from '@/components/LocalTime';
-import { Field, Select, Textarea } from '@/components/Field';
+import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Field } from '@/components/Field';
 import { Panel } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/TaskBadges';
+import { TaskFields } from '@/components/tasks/TaskFields';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Progress } from '@/components/ui/progress';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Textarea } from '@/components/ui/textarea';
+import { useLiveEvent } from '@/hooks/useLiveEvent';
+import { type NewTask, taskPayload } from '@/hooks/useTaskActions';
 import { Explain } from '@/learn/Explain';
-import { colorDot, formatBytes, priorities, statuses } from '@/lib/format';
-import type { Priority, Task, TaskStatus, UserSummary } from '@/types';
+import { colorDot, formatBytes } from '@/lib/format';
+import type { ActivityEntry, Task, TaskStatus, UserSummary } from '@/types';
 import { cn } from 'cn';
 
 interface Comment {
@@ -29,16 +39,29 @@ interface Props {
     review_pending: boolean;
     me: UserSummary;
     comments: Comment[];
+    activity?: ActivityEntry[];
 }
 
 const realtime = Boolean(import.meta.env.VITE_REVERB_APP_KEY);
 
-export default function Show({ task, can, members, review_pending, me, comments }: Props) {
+export default function Show({ task, can, members, review_pending, me, comments, activity }: Props) {
     const project = task.project!;
     const done = task.status === 'done';
 
+    const setStatus = (status: TaskStatus) =>
+        router.visit(`/tasks/${task.id}/completion`, {
+            method: status === 'done' ? 'post' : 'delete',
+            preserveScroll: true,
+            preserveState: true,
+            only: ['task', 'activity', 'review_pending'],
+            optimistic: (props) => ({ task: { ...(props.task as Task), status } }),
+        });
+
     return (
         <>
+            <WhenMounted fallback={null}>
+                <LeaveWhenDeleted task={task} me={me} />
+            </WhenMounted>
             <div className="grid gap-2">
                 <Link
                     href={`/projects/${project.slug}`}
@@ -75,6 +98,12 @@ export default function Show({ task, can, members, review_pending, me, comments 
                             <Comments task={task} comments={comments} me={me} />
                         </Panel>
                     </Explain>
+
+                    <Panel title="Activity">
+                        <Deferred data="activity" fallback={<FeedSkeleton rows={3} />}>
+                            <ActivityFeed entries={activity ?? []} />
+                        </Deferred>
+                    </Panel>
                 </div>
 
                 <div className="grid content-start gap-6">
@@ -82,21 +111,13 @@ export default function Show({ task, can, members, review_pending, me, comments 
                         <Panel title="Status">
                             <div className="grid gap-3">
                                 {can.update && (
-                                    <Link
-                                        href={`/tasks/${task.id}/completion`}
-                                        method={done ? 'delete' : 'post'}
-                                        as="button"
-                                        preserveScroll
-                                        className={cn(
-                                            'inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium',
-                                            done
-                                                ? 'border hover:bg-accent'
-                                                : 'bg-emerald-600 text-white hover:bg-emerald-700',
-                                        )}
+                                    <Button
+                                        variant={done ? 'outline' : 'default'}
+                                        onClick={() => setStatus(done ? 'todo' : 'done')}
                                     >
-                                        {done ? <RotateCcw className="size-4" /> : <CheckCircle2 className="size-4" />}
+                                        {done ? <RotateCcw /> : <CheckCircle2 />}
                                         {done ? 'Reopen task' : 'Mark complete'}
-                                    </Link>
+                                    </Button>
                                 )}
                                 <p className="text-xs text-muted-foreground">
                                     Completing fires <code>TaskCompleted</code> → a queued webhook to the project's URL
@@ -119,15 +140,15 @@ export default function Show({ task, can, members, review_pending, me, comments 
                     </Explain>
 
                     {can.delete && (
-                        <Link
-                            href={`/tasks/${task.id}`}
-                            method="delete"
-                            as="button"
-                            onBefore={() => confirm('Delete this task?')}
-                            className="inline-flex items-center justify-center gap-2 rounded-md border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+                        <ConfirmDialog
+                            title={`Delete “${task.title}”?`}
+                            description="Its comments and files are deleted too. This can’t be undone."
+                            onConfirm={() => router.delete(`/tasks/${task.id}`)}
                         >
-                            <Trash2 className="size-4" /> Delete task
-                        </Link>
+                            <Button variant="outline" className="text-destructive hover:text-destructive">
+                                <Trash2 /> Delete task
+                            </Button>
+                        </ConfirmDialog>
                     )}
                 </div>
             </div>
@@ -135,125 +156,71 @@ export default function Show({ task, can, members, review_pending, me, comments 
     );
 }
 
-function TaskEditor({ task, members, readOnly }: { task: Task; members: UserSummary[]; readOnly: boolean }) {
-    const form = useForm(`task-${task.id}`, {
-        title: task.title,
-        body: task.body,
-        status: task.status,
-        priority: task.priority,
-        due_on: task.due_on ?? '',
-        assignee_id: task.assignee_id ? String(task.assignee_id) : '',
+/** The task's own channel says when someone deletes it, so nobody keeps editing a missing task. */
+function LeaveWhenDeleted({ task, me }: { task: Task; me: UserSummary }) {
+    useLiveEvent<{ actor_id: number | null; actor: string | null }>(`tasks.${task.id}`, 'TaskDeleted', (event) => {
+        if (event.actor_id === me.id) return;
+        toast(`${event.actor ?? 'Someone'} deleted “${task.title}”`);
+        router.visit(`/projects/${task.project!.slug}`, { replace: true });
     });
 
-    // Re-sync when a live update or another tab changes the task underneath us.
+    return null;
+}
+
+const formData = (task: Task): NewTask => ({
+    title: task.title,
+    body: task.body,
+    status: task.status,
+    priority: task.priority,
+    due_on: task.due_on ?? '',
+    assignee_id: task.assignee_id ? String(task.assignee_id) : '',
+});
+
+function TaskEditor({ task, members, readOnly }: { task: Task; members: UserSummary[]; readOnly: boolean }) {
+    const form = useForm(`task-${task.id}`, formData(task));
+
+    // `task` is a live prop: take in a teammate's change unless it would overwrite unsaved edits.
     useEffect(() => {
         if (form.isDirty) return;
-        form.setDefaults({
-            title: task.title,
-            body: task.body,
-            status: task.status,
-            priority: task.priority,
-            due_on: task.due_on ?? '',
-            assignee_id: task.assignee_id ? String(task.assignee_id) : '',
-        });
+        form.setDefaults(formData(task));
         form.reset();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [task.updated_at]);
+    }, [task.updated_at, task.status]);
 
     const save = (event: React.FormEvent) => {
         event.preventDefault();
-        form.transform((data) => ({
-            ...data,
-            due_on: data.due_on || null,
-            assignee_id: data.assignee_id ? Number(data.assignee_id) : null,
-        }));
-        form.patch(`/tasks/${task.id}`, { preserveScroll: true });
+        form.transform(taskPayload);
+        form.patch(`/tasks/${task.id}`, {
+            preserveScroll: true,
+            only: ['task', 'activity', 'review_pending'],
+            onSuccess: () => form.setDefaults(),
+        });
     };
 
     return (
         <form onSubmit={save} className="grid gap-4">
-            <Field label="Title" error={form.errors.title}>
-                <Input
-                    value={form.data.title}
-                    disabled={readOnly}
-                    onChange={(event) => form.setData('title', event.target.value)}
-                />
-            </Field>
-            <Field label="Description" error={form.errors.body}>
-                <Textarea
-                    value={form.data.body}
-                    disabled={readOnly}
-                    onChange={(event) => form.setData('body', event.target.value)}
-                    className="min-h-32"
-                />
-            </Field>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="Status" error={form.errors.status}>
-                    <Select
-                        value={form.data.status}
-                        disabled={readOnly}
-                        onChange={(event) => form.setData('status', event.target.value as TaskStatus)}
-                    >
-                        {statuses.map((s) => (
-                            <option key={s.value} value={s.value}>
-                                {s.label}
-                            </option>
-                        ))}
-                    </Select>
-                </Field>
-                <Field label="Priority" error={form.errors.priority}>
-                    <Select
-                        value={form.data.priority}
-                        disabled={readOnly}
-                        onChange={(event) => form.setData('priority', event.target.value as Priority)}
-                    >
-                        {priorities.map((p) => (
-                            <option key={p.value} value={p.value}>
-                                {p.label}
-                            </option>
-                        ))}
-                    </Select>
-                </Field>
-                <Field label="Due" error={form.errors.due_on}>
-                    <Input
-                        type="date"
-                        value={form.data.due_on}
-                        disabled={readOnly}
-                        onChange={(event) => form.setData('due_on', event.target.value)}
-                    />
-                </Field>
-                <Field label="Assignee" error={form.errors.assignee_id}>
-                    <Select
-                        value={form.data.assignee_id}
-                        disabled={readOnly}
-                        onChange={(event) => form.setData('assignee_id', event.target.value)}
-                    >
-                        <option value="">Unassigned</option>
-                        {members.map((member) => (
-                            <option key={member.id} value={member.id}>
-                                {member.name}
-                            </option>
-                        ))}
-                    </Select>
-                </Field>
-            </div>
+            <TaskFields
+                data={form.data}
+                errors={form.errors}
+                members={members}
+                disabled={readOnly}
+                onChange={(changes) => form.setData((current) => ({ ...current, ...changes }))}
+            />
             {!readOnly && (
                 <div className="flex items-center gap-3">
                     <Button type="submit" disabled={form.processing || !form.isDirty}>
                         Save
                     </Button>
                     {form.isDirty && (
-                        <button
-                            type="button"
-                            onClick={() => form.reset()}
-                            className="text-sm text-muted-foreground hover:underline"
-                        >
+                        <Button type="button" variant="ghost" onClick={() => form.reset()}>
                             Discard changes
-                        </button>
+                        </Button>
                     )}
                     {form.recentlySuccessful && <span className="text-sm text-emerald-600">Saved ✓</span>}
                     {form.data.status === 'review' && task.status !== 'review' && (
-                        <span className="text-xs text-amber-700">Saving will start the review workflow.</span>
+                        <span className="text-xs text-amber-700 dark:text-amber-400">
+                            Saving will start the review workflow.
+                        </span>
                     )}
                 </div>
             )}
@@ -280,17 +247,25 @@ function Comments({ task, comments, me }: { task: Task; comments: Comment[]; me:
                             </p>
                             <p className="text-sm whitespace-pre-wrap">{comment.body}</p>
                         </div>
-                        {comment.user.id === me.id && (
-                            <Link
-                                href={`/comments/${comment.id}`}
-                                method="delete"
-                                as="button"
-                                preserveScroll
-                                className="self-start rounded p-1 text-muted-foreground hover:text-red-600"
-                                title="Delete"
+                        {comment.user.id === me.id && comment.id > 0 && (
+                            <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label="Delete comment"
+                                onClick={() =>
+                                    router.delete(`/comments/${comment.id}`, {
+                                        preserveScroll: true,
+                                        only: ['comments'],
+                                        optimistic: (props) => ({
+                                            comments: (props.comments as Comment[]).filter(
+                                                (row) => row.id !== comment.id,
+                                            ),
+                                        }),
+                                    })
+                                }
                             >
-                                <Trash2 className="size-3.5" />
-                            </Link>
+                                <Trash2 />
+                            </Button>
                         )}
                     </li>
                 ))}
@@ -305,31 +280,51 @@ function Comments({ task, comments, me }: { task: Task; comments: Comment[]; me:
                 />
             )}
 
-            <Form
-                action={`/tasks/${task.id}/comments`}
-                method="post"
-                errorBag="comment"
-                resetOnSuccess
-                options={{ preserveScroll: true, only: ['comments', 'flash', 'errors'] }}
-                className="grid gap-2"
-            >
-                {({ errors, processing }) => (
-                    <>
-                        <Textarea
-                            name="body"
-                            placeholder="Write a comment…"
-                            className="min-h-20"
-                            onChange={() => notify.current?.()}
-                            aria-invalid={Boolean(errors.body)}
-                        />
-                        {errors.body && <p className="text-xs text-destructive">{errors.body}</p>}
-                        <Button type="submit" size="sm" disabled={processing} className="justify-self-end">
-                            Comment
-                        </Button>
-                    </>
-                )}
-            </Form>
+            <CommentForm task={task} me={me} onType={() => notify.current?.()} />
         </div>
+    );
+}
+
+function CommentForm({ task, me, onType }: { task: Task; me: UserSummary; onType: () => void }) {
+    const form = useForm({ body: '' });
+
+    const submit = (event: React.FormEvent) => {
+        event.preventDefault();
+        const body = form.data.body.trim();
+        if (!body) return;
+
+        const draft: Comment = { id: -Date.now(), body, user: me, when: 'just now' };
+
+        form.post(`/tasks/${task.id}/comments`, {
+            errorBag: 'comment',
+            preserveScroll: true,
+            only: ['comments'],
+            optimistic: (props) => ({ comments: [...(props.comments as Comment[]), draft] }),
+            // Put the text back if the server refuses the comment, unless there's a new one started.
+            onError: () => form.setData((current) => ({ body: current.body || body })),
+        });
+        form.setData('body', '');
+    };
+
+    return (
+        <form onSubmit={submit} className="grid gap-2">
+            <Textarea
+                value={form.data.body}
+                maxLength={2000}
+                placeholder="Write a comment…"
+                aria-label="Comment"
+                className="min-h-20"
+                onChange={(event) => {
+                    form.setData('body', event.target.value);
+                    onType();
+                }}
+                aria-invalid={Boolean(form.errors.body)}
+            />
+            {form.errors.body && <p className="text-xs text-destructive">{form.errors.body}</p>}
+            <Button type="submit" size="sm" disabled={!form.data.body.trim()} className="justify-self-end">
+                Comment
+            </Button>
+        </form>
     );
 }
 
@@ -420,7 +415,7 @@ function ReviewPanel({ task, pending, canReview }: { task: Task; pending: boolea
             action={`/tasks/${task.id}/review`}
             method="post"
             errorBag="review"
-            options={{ preserveScroll: true }}
+            options={{ async: true, only: ['task', 'activity', 'review_pending'], preserveScroll: true }}
             className="grid gap-3"
         >
             {({ errors, processing }) => (
@@ -428,14 +423,16 @@ function ReviewPanel({ task, pending, canReview }: { task: Task; pending: boolea
                     <p className="text-sm">
                         ⏳ The review workflow is suspended, waiting for <strong>your</strong> decision.
                     </p>
-                    <div className="flex gap-4 text-sm">
-                        <label className="flex items-center gap-1.5">
-                            <input type="radio" name="decision" value="approve" defaultChecked /> Approve
-                        </label>
-                        <label className="flex items-center gap-1.5">
-                            <input type="radio" name="decision" value="changes" /> Request changes
-                        </label>
-                    </div>
+                    <RadioGroup name="decision" defaultValue="approve" className="flex gap-4">
+                        <div className="flex items-center gap-2">
+                            <RadioGroupItem value="approve" id="review-approve" />
+                            <Label htmlFor="review-approve">Approve</Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <RadioGroupItem value="changes" id="review-changes" />
+                            <Label htmlFor="review-changes">Request changes</Label>
+                        </div>
+                    </RadioGroup>
                     <Field label="Note (required when requesting changes)" error={errors.note}>
                         <Textarea name="note" className="min-h-16" />
                     </Field>
@@ -472,16 +469,30 @@ function Attachments({ task, canUpload }: { task: Task; canUpload: boolean }) {
                             <Download className="size-3.5" />
                         </a>
                         {canUpload && (
-                            <Link
-                                href={`/attachments/${attachment.id}`}
-                                method="delete"
-                                as="button"
-                                preserveScroll
-                                className="rounded p-1 hover:bg-accent hover:text-red-600"
-                                title="Delete"
+                            <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                aria-label={`Delete ${attachment.name}`}
+                                onClick={() =>
+                                    router.delete(`/attachments/${attachment.id}`, {
+                                        preserveScroll: true,
+                                        only: ['task'],
+                                        optimistic: (props) => {
+                                            const current = props.task as Task;
+                                            return {
+                                                task: {
+                                                    ...current,
+                                                    attachments: current.attachments?.filter(
+                                                        (file) => file.id !== attachment.id,
+                                                    ),
+                                                },
+                                            };
+                                        },
+                                    })
+                                }
                             >
-                                <Trash2 className="size-3.5" />
-                            </Link>
+                                <Trash2 />
+                            </Button>
                         )}
                     </li>
                 ))}
@@ -492,7 +503,8 @@ function Attachments({ task, canUpload }: { task: Task; canUpload: boolean }) {
                     method="post"
                     errorBag="attachment"
                     resetOnSuccess
-                    options={{ preserveScroll: true }}
+                    // Async, so a long upload keeps going while you open another page.
+                    options={{ async: true, only: ['task'], preserveScroll: true }}
                     className="grid gap-2 border-t pt-3"
                 >
                     {({ errors, processing, progress }) => (
@@ -500,12 +512,11 @@ function Attachments({ task, canUpload }: { task: Task; canUpload: boolean }) {
                             <Input type="file" name="file" className="text-xs" />
                             {errors.file && <p className="text-xs text-destructive">{errors.file}</p>}
                             {progress && (
-                                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                                    <div
-                                        className="h-full bg-violet-600 transition-all"
-                                        style={{ width: `${progress.percentage ?? 0}%` }}
-                                    />
-                                </div>
+                                <Progress
+                                    value={progress.percentage ?? 0}
+                                    aria-label="Upload progress"
+                                    className="h-1.5"
+                                />
                             )}
                             <Button type="submit" size="sm" variant="outline" disabled={processing}>
                                 Upload

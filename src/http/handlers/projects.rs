@@ -1,5 +1,6 @@
 use laravel::broadcast::Channel;
 use laravel::cache;
+use laravel::db::{self, col};
 use laravel::head::{self, Head};
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, joined, update};
@@ -7,13 +8,11 @@ use laravel::prelude::*;
 use serde::Serialize;
 use serde_json::json;
 
-use crate::events::TaskChanged;
-use crate::http::handlers::dashboard::describe_activity;
+use crate::events::{ProjectChanged, ProjectStatsCleared, TaskChanged};
+use crate::http::handlers::dashboard::{self, describe_activity};
 use crate::jobs::ForgetProjectStats;
 use crate::models::{Activity, MemberRole, Membership, Project, ProjectPolicy, Task, TaskStatus, User};
 use crate::support::ProjectArchived;
-
-pub const COLORS: [&str; 6] = ["indigo", "emerald", "amber", "rose", "sky", "violet"];
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -88,47 +87,59 @@ pub async fn index(
     Ok(inertia::render("Projects/Index", props! { projects, filters }))
 }
 
-pub async fn create(user: Authenticated<User>) -> laravel::Result<Page> {
-    let _ = user;
-
-    head::merge(Head::new().title("New project"));
-
-    Ok(inertia::render("Projects/Create", props! { colors => COLORS }))
-}
-
 pub async fn store(
     Authenticated(user): Authenticated<User>,
+    session: Session,
     Valid(input): Valid<NewProject>,
 ) -> laravel::Result<Redirect> {
-    let project = create!(Project { owner: &user, ..input }).await?;
+    let project = db::transaction(async |_| {
+        let project = create!(Project { owner: &user, ..input }).await?;
 
-    project
-        .members()
-        .attach((
-            &user,
-            joined!(Membership {
-                role: MemberRole::Owner
-            }),
-        ))
+        project
+            .members()
+            .attach((
+                &user,
+                joined!(Membership {
+                    role: MemberRole::Owner
+                }),
+            ))
+            .await?;
+
+        Activity::record_for_project(
+            &project,
+            Some(user.id),
+            format!("created the project “{}”", project.name),
+        )
         .await?;
 
-    Activity::record_for_project(
-        &project,
-        Some(user.id),
-        format!("created the project “{}”", project.name),
-    )
+        Ok(project)
+    })
     .await?;
 
     inertia::flash("toast", format!("Project “{}” created.", project.name))?;
 
-    Ok(redirect!(show, &project))
+    remember_recent_project(&session, &project);
+    cache::forget(&dashboard::stats_key(user.id)).await?;
+
+    Ok(Redirect::back())
 }
 
 pub async fn show(
+    user: Authenticated<User>,
+    session: Session,
+    project: Project,
+    filters: Query<TaskBoardFilters>,
+) -> laravel::Result<Page> {
+    page(user, session, project, filters, "list").await
+}
+
+/// The list and the board are one page, so switching between them only swaps `view`...
+pub async fn page(
     Authenticated(user): Authenticated<User>,
     session: Session,
     project: Project,
     Query(filters): Query<TaskBoardFilters>,
+    view: &'static str,
 ) -> laravel::Result<Page> {
     user.authorize(ProjectPolicy::view, &project).await?;
 
@@ -148,31 +159,20 @@ pub async fn show(
         "manage": user.can(ProjectPolicy::manage, &project).await?,
     });
 
-    let members = project
-        .members()
-        .joined()
-        .query(|members| members.order_by(User::name))
-        .get()
-        .await?;
-    let members: Vec<_> = members
-        .iter()
-        .map(|member| json!({ "user": member.summary(), "role": member.join.role }))
-        .collect();
-
-    let status = filters.status;
-
     Ok(inertia::render(
         "Projects/Show",
         props! {
-            project,
+            view,
             role,
             can,
-            members,
             filters,
+            project => inertia::lazy(async move || project)
+                .live(inertia::on_channel::<ProjectChanged>(channel.clone())),
+            members => inertia::lazy(async move || members_of(project_id).await)
+                .live(inertia::on_channel::<ProjectChanged>(channel.clone())),
             tasks => inertia::lazy(async move || {
                 Task::query()
                     .filter(Task::project_id.eq(project_id))
-                    .filter(status.map(|status| Task::status.eq(status)))
                     .with(Task::assignee)
                     .with_count(Task::comments)
                     .order_by(Task::completed_at)
@@ -184,7 +184,7 @@ pub async fn show(
             .live(inertia::on_channel::<TaskChanged>(channel.clone()))
             .throttle(1.seconds()),
             stats => inertia::defer(async move || stats_for(project_id).await)
-                .live(inertia::on_channel::<TaskChanged>(channel)),
+                .live(inertia::on_channel::<ProjectStatsCleared>(channel.clone())),
             activity => inertia::optional(async move || {
                 let project = Project::find_or_fail(project_id).await?;
                 let activities = Activity::query()
@@ -193,15 +193,32 @@ pub async fn show(
                             | Activity::subject.of::<Task>().exists_where(Task::project_id.eq(project_id)),
                     )
                     .with((Activity::user, Activity::subject))
-                    .latest(Activity::created_at)
+                    .latest(Activity::id)
                     .limit(20)
                     .get()
                     .await?;
 
                 Ok::<_, laravel::Error>(activities.iter().map(describe_activity).collect::<Vec<_>>())
-            }),
+            })
+            .live(inertia::on_channel::<TaskChanged>(channel.clone()))
+            .live(inertia::on_channel::<ProjectChanged>(channel)),
         },
     ))
+}
+
+async fn members_of(project_id: i64) -> laravel::Result<Vec<serde_json::Value>> {
+    let project = Project::find_or_fail(project_id).await?;
+    let members = project
+        .members()
+        .joined()
+        .query(|members| members.order_by(User::name))
+        .get()
+        .await?;
+
+    Ok(members
+        .iter()
+        .map(|member| json!({ "user": member.summary(), "role": member.join.role }))
+        .collect())
 }
 
 pub async fn edit(Authenticated(user): Authenticated<User>, project: Project) -> laravel::Result<Page> {
@@ -211,10 +228,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>, project: Project) ->
 
     head::merge(Head::new().title(format!("Edit {}", project.name)));
 
-    Ok(inertia::render(
-        "Projects/Edit",
-        props! { project, has_secret, colors => COLORS },
-    ))
+    Ok(inertia::render("Projects/Edit", props! { project, has_secret }))
 }
 
 pub async fn update(mut project: Project, Valid(input): Valid<EditProject>) -> laravel::Result<Redirect> {
@@ -249,14 +263,16 @@ pub async fn destroy(Authenticated(user): Authenticated<User>, project: Project)
 
 async fn stats_for(project_id: i64) -> laravel::Result<serde_json::Value> {
     cache::remember(&ForgetProjectStats::key(project_id), 10.minutes(), async || {
-        let total = Task::query().filter(Task::project_id.eq(project_id)).count().await?;
-        let done = Task::query()
-            .filter(Task::project_id.eq(project_id) & Task::completed_at.is_not_null())
-            .count()
-            .await?;
-        let overdue = Task::query()
-            .filter(Task::project_id.eq(project_id) & Task::overdue())
-            .count()
+        let today = laravel::now().date();
+
+        let (total, done, overdue): (i64, i64, i64) = db::table("tasks")
+            .filter(col("project_id").eq(project_id))
+            .select((
+                col("*").count(),
+                col("completed_at").count(),
+                db::raw!("count(case when completed_at is null and due_on < {today} then 1 end)"),
+            ))
+            .sole()
             .await?;
 
         Ok::<_, laravel::Error>(json!({

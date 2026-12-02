@@ -1,7 +1,10 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    BarChart3,
     Bell,
     FolderKanban,
+    GitCompareArrows,
+    Languages,
     GraduationCap,
     LayoutDashboard,
     ListTodo,
@@ -13,9 +16,13 @@ import {
     ToggleRight,
     Users,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect } from 'react';
+import { toast } from 'sonner';
 
 import { Avatar } from '@/components/Avatar';
+import { Button } from '@/components/ui/button';
+import { Toaster } from '@/components/ui/sonner';
+import { Switch } from '@/components/ui/switch';
 import { colorDot } from '@/lib/format';
 import { Explain } from '@/learn/Explain';
 import { LearningProvider, useLearning } from '@/learn/LearningContext';
@@ -30,7 +37,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 }
 
 function Shell({ children }: { children: ReactNode }) {
-    const { props, flash } = usePage();
+    const { props } = usePage();
     const { auth, features, recent_projects, unread } = props;
     const user = auth.user;
 
@@ -72,6 +79,9 @@ function Shell({ children }: { children: ReactNode }) {
                                     <NavLink href="/notifications" icon={Bell} badge={<UnreadBadge count={unread} />}>
                                         Inbox
                                     </NavLink>
+                                    <NavLink href="/reports" icon={BarChart3}>
+                                        Reports
+                                    </NavLink>
                                     <NavLink href="/search" icon={Search}>
                                         Search
                                     </NavLink>
@@ -88,6 +98,12 @@ function Shell({ children }: { children: ReactNode }) {
                             )}
                             <NavLink href="/learn" icon={GraduationCap}>
                                 Learning hub
+                            </NavLink>
+                            <NavLink href="/language" icon={Languages}>
+                                Rust basics
+                            </NavLink>
+                            <NavLink href="/compare" icon={GitCompareArrows}>
+                                PHP vs Rust
                             </NavLink>
                             {auth.is_admin && (
                                 <>
@@ -154,13 +170,14 @@ function Shell({ children }: { children: ReactNode }) {
 
                 <div className="min-w-0 flex-1">
                     <MobileNav />
-                    <main data-page-content className="grid gap-6 pb-16">
+                    <main data-page-content className="grid grid-cols-1 gap-6 pb-16">
                         {children}
                     </main>
                 </div>
             </div>
 
-            <Toaster toast={flash.toast} status={props.status} />
+            <FlashToasts status={props.status} />
+            <Toaster theme={auth.preferences?.theme ?? 'system'} />
         </div>
     );
 }
@@ -213,11 +230,9 @@ function LearningToggle() {
 
     return (
         <Explain id="layout.learning">
-            <button
-                type="button"
-                onClick={toggle}
+            <label
                 className={cn(
-                    'flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition',
+                    'flex w-full cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors',
                     enabled
                         ? 'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200'
                         : 'bg-card hover:bg-accent',
@@ -230,20 +245,8 @@ function LearningToggle() {
                         {enabled ? 'Showing how each part is built' : 'Off'}
                     </span>
                 </span>
-                <span
-                    className={cn(
-                        'relative h-5 w-9 rounded-full transition',
-                        enabled ? 'bg-violet-600' : 'bg-zinc-300 dark:bg-zinc-700',
-                    )}
-                >
-                    <span
-                        className={cn(
-                            'absolute top-0.5 size-4 rounded-full bg-white shadow transition-all',
-                            enabled ? 'left-[18px]' : 'left-0.5',
-                        )}
-                    />
-                </span>
-            </button>
+                <Switch checked={enabled} onCheckedChange={toggle} aria-label="Learning mode" />
+            </label>
         </Explain>
     );
 }
@@ -257,13 +260,18 @@ function MobileNav() {
               ['/projects', 'Projects'],
               ['/tasks', 'Tasks'],
               ['/notifications', unread ? `Inbox (${unread})` : 'Inbox'],
+              ['/reports', 'Reports'],
               ['/search', 'Search'],
               ['/learn', 'Learn'],
+              ['/language', 'Rust basics'],
+              ['/compare', 'PHP vs Rust'],
               ['/profile', 'Profile'],
           ]
         : [
               ['/login', 'Log in'],
               ['/learn', 'Learn'],
+              ['/language', 'Rust basics'],
+              ['/compare', 'PHP vs Rust'],
           ];
 
     return (
@@ -279,48 +287,29 @@ function MobileNav() {
                     {label}
                 </Link>
             ))}
-            <button
-                type="button"
-                onClick={toggle}
-                className={cn(
-                    'shrink-0 rounded-md border px-2.5 py-1 text-sm',
-                    enabled && 'border-violet-400 bg-violet-50 text-violet-800',
-                )}
-            >
+            <Button variant={enabled ? 'secondary' : 'outline'} size="sm" onClick={toggle}>
                 🎓 {enabled ? 'On' : 'Off'}
-            </button>
+            </Button>
         </div>
     );
 }
 
-function Toaster({ toast, status }: { toast?: string; status: string | null }) {
-    const message = typeof toast === 'string' ? toast : status;
-    const [visible, setVisible] = useState<string | null>(null);
+function FlashToasts({ status }: { status: string | null }) {
+    const { flash } = usePage();
+    const { enabled, open } = useLearning();
 
+    // The message doubles as the ID, so the same flash read twice stays one toast.
     useEffect(() => {
+        const message = typeof flash.toast === 'string' ? flash.toast : status;
         if (!message) return;
-        setVisible(message);
-        const timer = setTimeout(() => setVisible(null), 4500);
-        return () => clearTimeout(timer);
-    }, [message]);
+        toast(message, {
+            id: message,
+            action: enabled ? { label: 'How?', onClick: () => open('layout.flash') } : undefined,
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [flash, status]);
 
-    if (!visible) return null;
-
-    return (
-        <div className="fixed right-4 bottom-4 z-40 max-w-sm">
-            <Explain id="layout.flash">
-                <div
-                    role="status"
-                    className="flex items-start gap-3 rounded-lg border bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg animate-in fade-in slide-in-from-bottom-2 dark:bg-zinc-100 dark:text-zinc-900"
-                >
-                    <span className="flex-1">{visible}</span>
-                    <button type="button" onClick={() => setVisible(null)} className="opacity-60 hover:opacity-100">
-                        ✕
-                    </button>
-                </div>
-            </Explain>
-        </div>
-    );
+    return null;
 }
 
 function useTheme(theme: string) {

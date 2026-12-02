@@ -1,7 +1,8 @@
-use app::events::TaskCompleted;
+use app::events::{TaskChanged, TaskCompleted};
 use app::features;
-use app::models::{MemberRole, Membership, Project, Task, TaskStatus, User};
+use app::models::{Activity, MemberRole, Membership, Project, Task, TaskStatus, User};
 use app::workflows::{ReviewDecision, ReviewTask, decision};
+use laravel::broadcast;
 use laravel::event;
 use laravel::feature;
 use laravel::model::{create, joined};
@@ -168,7 +169,168 @@ async fn the_board_is_behind_a_feature_flag(app: Application) -> laravel::Result
         .acting_as(&owner)
         .await
         .assert_inertia()
-        .component("Projects/Board");
+        .component("Projects/Show")
+        .equals("view", "board");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn searching_keeps_the_other_filters(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+
+    create!(Task {
+        project_id: task.project_id,
+        creator: &owner,
+        title: "Write docs",
+        status: TaskStatus::Review,
+    })
+    .await?;
+
+    for (query, count) in [
+        ("q=write&scope=all", 2),
+        ("q=write&scope=all&status=review", 1),
+        ("q=write&scope=all&priority=urgent", 0),
+        ("q=write&scope=created", 2),
+        ("q=write", 0),
+    ] {
+        app.get(format!("/tasks?{query}"))
+            .acting_as(&owner)
+            .await
+            .assert_inertia()
+            .has_count("tasks.data", count);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_change_names_who_made_it(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+
+    app.patch(format!("/tasks/{}", task.id))
+        .acting_as(&owner)
+        .json(json!({ "status": "in_progress" }))
+        .await
+        .assert_redirect();
+
+    let channels = [
+        format!("private-projects.{}", task.project_id),
+        format!("private-tasks.{}", task.id),
+    ];
+    broadcasts.assert_broadcasted_where::<TaskChanged>(|event| {
+        event.channels == channels
+            && event.payload["actor_id"] == owner.id
+            && event.payload["actor"] == owner.name
+            && event.payload["summary"] == "moved “Write copy” to In Progress"
+    });
+
+    let activity = Activity::query().latest(Activity::id).first_or_fail().await?;
+    assert_eq!(activity.user_id, Some(owner.id));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_deleted_task_is_only_announced_to_its_project(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+    let project = format!("private-projects.{}", task.project_id);
+
+    app.delete(format!("/tasks/{}", task.id))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    broadcasts.assert_broadcasted_where::<TaskChanged>(|event| {
+        event.payload["action"] == "deleted" && event.channels == [project.clone()]
+    });
+    app.assert_database_has(
+        "activities",
+        json!({ "user_id": owner.id, "description": "deleted “Write copy”" }),
+    )
+    .await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn editing_cannot_assign_a_task_to_an_outsider(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let outsider = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+
+    app.patch(format!("/tasks/{}", task.id))
+        .acting_as(&owner)
+        .json(json!({ "assignee_id": outsider.id }))
+        .await
+        .assert_invalid_messages(&[("assignee_id", "project member")]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_task_list_offers_only_projects_you_can_add_to(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let viewer = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+    let project = Project::find_or_fail(task.project_id).await?;
+
+    project
+        .members()
+        .attach((
+            &viewer,
+            joined!(Membership {
+                role: MemberRole::Viewer
+            }),
+        ))
+        .await?;
+
+    for (user, count) in [(&owner, 1), (&viewer, 0)] {
+        app.get("/tasks")
+            .acting_as(user)
+            .await
+            .assert_inertia()
+            .has_count("projects", count);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_task_needs_no_description(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = Project::find_or_fail(task_for(&owner).await?.project_id).await?;
+
+    app.post(format!("/projects/{}/tasks", project.slug))
+        .acting_as(&owner)
+        .json(json!({ "title": "Ship it", "body": "", "priority": "medium", "due_on": null, "assignee_id": null }))
+        .await
+        .assert_redirect();
+
+    let task = Task::query().filter(Task::title.eq("Ship it")).sole().await?;
+    assert_eq!(task.body, "");
+
+    app.patch(format!("/tasks/{}", task.id))
+        .acting_as(&owner)
+        .json(json!({ "body": "Details" }))
+        .await;
+    app.patch(format!("/tasks/{}", task.id))
+        .acting_as(&owner)
+        .json(json!({ "status": "in_progress" }))
+        .await;
+    assert_eq!(Task::find_or_fail(task.id).await?.body, "Details");
+
+    app.patch(format!("/tasks/{}", task.id))
+        .acting_as(&owner)
+        .json(json!({ "body": "" }))
+        .await
+        .assert_redirect();
+    assert_eq!(Task::find_or_fail(task.id).await?.body, "");
 
     Ok(())
 }

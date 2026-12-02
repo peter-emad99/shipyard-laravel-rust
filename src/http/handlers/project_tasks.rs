@@ -1,11 +1,11 @@
-use laravel::inertia;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
 use laravel::validation::invalid;
 
+use crate::actions;
 use crate::events::TaskAssigned;
-use crate::models::{Priority, Project, ProjectPolicy, Task, User};
+use crate::models::{Priority, Project, ProjectPolicy, Task, TaskStatus, User};
 use crate::support::ProjectArchived;
 
 #[laravel::input(fills = Task)]
@@ -13,9 +13,11 @@ use crate::support::ProjectArchived;
 pub struct NewTask {
     #[validate(bail, required, max_length(160))]
     pub title: String,
-    #[serde(default)]
+    #[fill(skip)]
     #[validate(max_length(5000))]
-    pub body: String,
+    pub body: Option<String>,
+    #[fill(skip)]
+    pub status: Option<TaskStatus>,
     pub priority: Priority,
     #[validate(today_or_after, label = "due date")]
     pub due_on: Option<Date>,
@@ -32,18 +34,19 @@ pub async fn store(
         return Err(ProjectArchived { name: project.name }.into());
     }
 
-    if let Some(assignee_id) = input.assignee_id {
-        let assignee = User::find_or_fail(assignee_id).await?;
-
-        if project.role_of(&assignee).await?.is_none() {
-            invalid!(assignee_id => "Assign the task to a project member.");
-        }
+    if let Some(assignee_id) = input.assignee_id
+        && !project.has_member(assignee_id).await?
+    {
+        invalid!(assignee_id => "Assign the task to a project member.");
     }
 
-    let task = create!(Task {
+    let status = input.status.unwrap_or(TaskStatus::Todo);
+
+    let mut task = create!(Task {
         project: &project,
         creator: &user,
-        ..input
+        body: input.body.clone().unwrap_or_default(),
+        ..&input
     })
     .await?;
 
@@ -57,7 +60,13 @@ pub async fn store(
         .await?;
     }
 
-    inertia::flash("toast", format!("Added “{}”.", task.title))?;
+    if status != TaskStatus::Todo {
+        let assignee_id = task.assignee_id;
+
+        update!(task { status }).await?;
+
+        actions::tasks::changed(task, &user, TaskStatus::Todo, assignee_id).await?;
+    }
 
     Ok(Redirect::back())
 }

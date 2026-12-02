@@ -1,11 +1,15 @@
-import { Form, Link, useForm, usePage, WhenMounted } from '@inertiajs/react';
+import { Form, Link, router, useForm, usePage, WhenMounted } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 
 import { Avatar } from '@/components/Avatar';
-import { Field, Select } from '@/components/Field';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Field } from '@/components/Field';
+import { OptionSelect } from '@/components/OptionSelect';
 import { PageHeader, Panel } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Explain } from '@/learn/Explain';
 import type { Preferences, UserSummary } from '@/types';
 
@@ -163,37 +167,49 @@ export default function Edit({ profile, has_api_token, must_verify, preferences 
                     </Panel>
                 </Explain>
 
-                <Panel title="Delete account" className="border-red-200">
-                    <Form
-                        action="/profile"
-                        method="delete"
-                        errorBag="delete"
-                        onBefore={() => confirm('Permanently delete your account?')}
-                        options={{ preserveScroll: true }}
-                        className="grid gap-4"
-                    >
-                        {({ errors, processing }) => (
-                            <>
-                                <p className="text-sm text-muted-foreground">
-                                    This removes your account and signs you out.
-                                </p>
-                                <Field label="Password" error={errors.password}>
-                                    <Input type="password" name="password" />
-                                </Field>
-                                <Button
-                                    type="submit"
-                                    variant="destructive"
-                                    disabled={processing}
-                                    className="justify-self-start"
-                                >
-                                    Delete my account
-                                </Button>
-                            </>
-                        )}
-                    </Form>
+                <Panel title="Delete account" className="border-red-200 dark:border-red-900">
+                    <DeleteAccount />
                 </Panel>
             </div>
         </>
+    );
+}
+
+function DeleteAccount() {
+    const form = useForm({ password: '' });
+
+    return (
+        <div className="grid gap-4">
+            <p className="text-sm text-muted-foreground">This removes your account and signs you out.</p>
+            <Field label="Password" error={form.errors.password}>
+                <Input
+                    type="password"
+                    autoComplete="current-password"
+                    value={form.data.password}
+                    onChange={(event) => form.setData('password', event.target.value)}
+                />
+            </Field>
+            <ConfirmDialog
+                title="Delete your account?"
+                description="Your account is removed and you’re signed out. This can’t be undone."
+                action="Delete account"
+                onConfirm={() =>
+                    form.delete('/profile', {
+                        errorBag: 'delete',
+                        preserveScroll: true,
+                        onError: () => form.reset(),
+                    })
+                }
+            >
+                <Button
+                    variant="destructive"
+                    disabled={form.processing || !form.data.password}
+                    className="justify-self-start"
+                >
+                    Delete account
+                </Button>
+            </ConfirmDialog>
+        </div>
     );
 }
 
@@ -209,30 +225,30 @@ function PreferencesForm({ preferences }: { preferences: Preferences }) {
             className="grid gap-4"
         >
             <Field label="Theme">
-                <Select
+                <OptionSelect
+                    options={[
+                        { value: 'system', label: 'System' },
+                        { value: 'light', label: 'Light' },
+                        { value: 'dark', label: 'Dark' },
+                    ]}
                     value={form.data.theme}
-                    onChange={(event) => form.setData('theme', event.target.value as Preferences['theme'])}
-                >
-                    <option value="system">System</option>
-                    <option value="light">Light</option>
-                    <option value="dark">Dark</option>
-                </Select>
-            </Field>
-            <label className="flex items-start gap-2 text-sm">
-                <input
-                    type="checkbox"
-                    checked={form.data.digest}
-                    onChange={(event) => form.setData('digest', event.target.checked)}
-                    className="mt-1"
+                    onValueChange={(theme) => form.setData('theme', theme as Preferences['theme'])}
                 />
-                <span>
-                    Email me a daily digest of tasks due soon
-                    <span className="block text-xs text-muted-foreground">
+            </Field>
+            <div className="flex items-start gap-3">
+                <Switch
+                    id="digest"
+                    checked={form.data.digest}
+                    onCheckedChange={(digest) => form.setData('digest', digest)}
+                />
+                <div className="grid gap-1.5">
+                    <Label htmlFor="digest">Email me a daily digest of tasks due soon</Label>
+                    <p className="text-xs text-muted-foreground">
                         Off means due-soon notices only go to your Inbox: <code>DueSoonNotice::channels</code> checks
                         this per user.
-                    </span>
-                </span>
-            </label>
+                    </p>
+                </div>
+            </div>
             <div className="flex items-center gap-3">
                 <Button type="submit" disabled={form.processing || !form.isDirty}>
                     Save preferences
@@ -266,25 +282,13 @@ function ApiToken({ hasToken }: { hasToken: boolean }) {
                 </div>
             )}
             <div className="flex gap-2">
-                <Link
-                    href="/api-token"
-                    method="post"
-                    as="button"
-                    preserveScroll
-                    className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-                >
-                    <KeyRound className="size-4" /> {hasToken ? 'Regenerate token' : 'Generate token'}
-                </Link>
+                <Button onClick={() => router.post('/api-token', {}, { preserveScroll: true })}>
+                    <KeyRound /> {hasToken ? 'Regenerate token' : 'Generate token'}
+                </Button>
                 {hasToken && (
-                    <Link
-                        href="/api-token"
-                        method="delete"
-                        as="button"
-                        preserveScroll
-                        className="rounded-md border px-3 py-2 text-sm hover:bg-accent"
-                    >
+                    <Button variant="outline" onClick={() => router.delete('/api-token', { preserveScroll: true })}>
                         Revoke
-                    </Link>
+                    </Button>
                 )}
             </div>
         </div>

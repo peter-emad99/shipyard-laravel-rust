@@ -1,14 +1,57 @@
+use laravel::broadcast::{Broadcast, Channel};
 use laravel::event::Event;
 use laravel::queue::Queueable;
 
-/// Broadcast to everyone viewing a project whenever one of its tasks changes, so the page's
-/// `live` props refresh...
+/// Broadcast whenever a task changes, so `live` props refresh and other viewers see who did what.
+/// A deleted task has no page to refresh, so it only reaches its project's channel...
 #[derive(Event)]
-#[event(broadcast(private = "projects.{project_id}"))]
+#[event(broadcast)]
 pub struct TaskChanged {
     pub project_id: i64,
     pub task_id: i64,
     pub action: String,
+    pub actor_id: Option<i64>,
+    pub actor: Option<String>,
+    pub summary: Option<String>,
+}
+
+impl Broadcast for TaskChanged {
+    fn broadcast_on(&self) -> laravel::Result<Vec<Channel>> {
+        let mut channels = vec![Channel::private(format!("projects.{}", self.project_id))?];
+
+        if self.action != "deleted" {
+            channels.push(Channel::private(format!("tasks.{}", self.task_id))?);
+        }
+
+        Ok(channels)
+    }
+}
+
+/// Tells anyone on the task's own page that it's gone. That page's live props listen for
+/// `TaskChanged`, so they don't try to reload a missing task...
+#[derive(Event)]
+#[event(broadcast(private = "tasks.{task_id}"))]
+pub struct TaskDeleted {
+    pub task_id: i64,
+    pub actor_id: Option<i64>,
+    pub actor: Option<String>,
+}
+
+/// Broadcast when the project itself or its members change...
+#[derive(Event)]
+#[event(broadcast(private = "projects.{project_id}"))]
+pub struct ProjectChanged {
+    pub project_id: i64,
+    pub actor_id: Option<i64>,
+    pub actor: Option<String>,
+    pub summary: Option<String>,
+}
+
+/// Broadcast once a project's cached stats are cleared, so pages ask for them when they're fresh...
+#[derive(Event)]
+#[event(broadcast(private = "projects.{project_id}"))]
+pub struct ProjectStatsCleared {
+    pub project_id: i64,
 }
 
 /// Broadcast to one user when a notification lands in their inbox...

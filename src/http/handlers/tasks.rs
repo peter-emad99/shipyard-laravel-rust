@@ -4,15 +4,16 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::time::civil::Date;
-use laravel::validation::Sometimes;
+use laravel::validation::{Sometimes, invalid};
 use laravel::workflow;
 use serde::Serialize;
 use serde_json::json;
 
 use crate::actions;
 use crate::events::TaskChanged;
+use crate::http::handlers::dashboard::describe_activity;
 use crate::http::handlers::projects;
-use crate::models::{Comment, Priority, Project, Task, TaskPolicy, TaskStatus, User};
+use crate::models::{Activity, Comment, MemberRole, Membership, Priority, Project, Task, TaskPolicy, TaskStatus, User};
 use crate::workflows::decision;
 
 #[laravel::query]
@@ -35,8 +36,9 @@ pub struct TaskFilters {
 pub struct EditTask {
     #[validate(required, max_length(160))]
     pub title: Sometimes<String>,
+    #[fill(skip)]
     #[validate(max_length(5000))]
-    pub body: Sometimes<String>,
+    pub body: Sometimes<Option<String>>,
     pub status: Sometimes<TaskStatus>,
     pub priority: Sometimes<Priority>,
     pub due_on: Sometimes<Option<Date>>,
@@ -48,18 +50,20 @@ pub async fn index(
     Authenticated(user): Authenticated<User>,
     Query(filters): Query<TaskFilters>,
 ) -> laravel::Result<Page> {
-    let project_ids = user.projects().query().pluck(Project::id).await?;
+    let project_ids = user.projects().query().select_column(Project::id);
+
+    let matching = Task::query()
+        .filter(Task::project_id.is_in(project_ids))
+        .filter(match filters.scope.as_str() {
+            "assigned" => Some(Task::assignee_id.eq(user.id)),
+            "created" => Some(Task::creator_id.eq(user.id)),
+            _ => None,
+        })
+        .filter(filters.status.map(|status| Task::status.eq(status)))
+        .filter(filters.priority.map(|priority| Task::priority.eq(priority)));
 
     let tasks = if filters.q.is_empty() {
-        Task::query()
-            .filter(Task::project_id.is_in(project_ids))
-            .filter(match filters.scope.as_str() {
-                "assigned" => Some(Task::assignee_id.eq(user.id)),
-                "created" => Some(Task::creator_id.eq(user.id)),
-                _ => None,
-            })
-            .filter(filters.status.map(|status| Task::status.eq(status)))
-            .filter(filters.priority.map(|priority| Task::priority.eq(priority)))
+        matching
             .with((Task::project, Task::assignee))
             .order_by(Task::completed_at)
             .order_by(Task::due_on)
@@ -67,8 +71,10 @@ pub async fn index(
             .paginate(12)
             .await?
     } else {
+        // Search engines can't index enum columns or run subqueries, so the filters run here and
+        // the search gets the matching IDs.
         Task::search(&filters.q)
-            .filter(Task::project_id.is_in(project_ids))
+            .filter(Task::id.is_in(matching.pluck(Task::id).await?))
             .with((Task::project, Task::assignee))
             .paginate(12)
             .await?
@@ -77,7 +83,33 @@ pub async fn index(
 
     head::merge(Head::new().title("Tasks"));
 
-    Ok(inertia::render("Tasks/Index", props! { tasks, filters }))
+    Ok(inertia::render(
+        "Tasks/Index",
+        props! {
+            tasks,
+            filters,
+            projects => inertia::lazy(async move || writable_projects(&user).await),
+        },
+    ))
+}
+
+/// The active projects this user may add tasks to...
+async fn writable_projects(user: &User) -> laravel::Result<Vec<serde_json::Value>> {
+    let projects = user
+        .projects()
+        .joined()
+        .query(|projects| {
+            projects
+                .filter(Project::active() & Membership::role.ne(MemberRole::Viewer))
+                .order_by(Project::name)
+        })
+        .get()
+        .await?;
+
+    Ok(projects
+        .iter()
+        .map(|project| json!({ "name": project.name, "slug": project.slug, "color": project.color }))
+        .collect())
 }
 
 pub async fn show(Authenticated(user): Authenticated<User>, task: Task) -> laravel::Result<Page> {
@@ -92,8 +124,8 @@ pub async fn show(Authenticated(user): Authenticated<User>, task: Task) -> larav
     head::merge(Head::new().title(&task.title));
 
     let task_id = task.id;
-    let channel = Channel::private(format!("projects.{}", task.project_id))?;
-    let review_pending = workflow::waiting_for(decision(task.id)).await?.is_some();
+    let subject = task.clone();
+    let channel = Channel::private(format!("tasks.{}", task.id))?;
 
     let can = json!({
         "update": user.can(TaskPolicy::update, &task).await?,
@@ -115,10 +147,12 @@ pub async fn show(Authenticated(user): Authenticated<User>, task: Task) -> larav
     Ok(inertia::render(
         "Tasks/Show",
         props! {
-            task,
             can,
             members,
-            review_pending,
+            review_pending => inertia::lazy(async move || Ok::<_, laravel::Error>(
+                workflow::waiting_for(decision(task_id)).await?.is_some()
+            ))
+            .live(inertia::on_channel::<TaskChanged>(channel.clone())),
             me => user.summary(),
             comments => inertia::lazy(async move || {
                 let comments = Comment::query()
@@ -142,7 +176,20 @@ pub async fn show(Authenticated(user): Authenticated<User>, task: Task) -> larav
                         .collect::<Vec<_>>(),
                 )
             })
-            .live(inertia::on_channel::<TaskChanged>(channel)),
+            .live(inertia::on_channel::<TaskChanged>(channel.clone())),
+            activity => inertia::defer(async move || {
+                let activities = Activity::query()
+                    .filter(Activity::subject.is(&subject))
+                    .with((Activity::user, Activity::subject))
+                    .latest(Activity::id)
+                    .limit(20)
+                    .get()
+                    .await?;
+
+                Ok::<_, laravel::Error>(activities.iter().map(describe_activity).collect::<Vec<_>>())
+            })
+            .live(inertia::on_channel::<TaskChanged>(channel.clone())),
+            task => inertia::lazy(async move || task).live(inertia::on_channel::<TaskChanged>(channel)),
         },
     ))
 }
@@ -152,10 +199,25 @@ pub async fn update(
     mut task: Task,
     Valid(input): Valid<EditTask>,
 ) -> laravel::Result<Redirect> {
+    if let Sometimes::Present(Some(assignee_id)) = input.assignee_id
+        && Some(assignee_id) != task.assignee_id
+        && !Project::find_or_fail(task.project_id)
+            .await?
+            .has_member(assignee_id)
+            .await?
+    {
+        invalid!(assignee_id => "Assign the task to a project member.");
+    }
+
     let previous_status = task.status;
     let previous_assignee = task.assignee_id;
 
-    update!(task { ..input }).await?;
+    let body = match input.body.present() {
+        Some(body) => body.clone().unwrap_or_default(),
+        None => task.body.clone(),
+    };
+
+    update!(task { body, ..&input }).await?;
 
     actions::tasks::changed(task, &user, previous_status, previous_assignee).await?;
 

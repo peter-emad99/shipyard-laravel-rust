@@ -1,33 +1,66 @@
-import { Link } from '@inertiajs/react';
-import { ArrowRight, Code2, GraduationCap, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import {
+    ArrowRight,
+    ArrowRightLeft,
+    BookOpen,
+    Code2,
+    FileCode,
+    GraduationCap,
+    Languages,
+    LayoutGrid,
+    Search,
+} from 'lucide-react';
+import { useState } from 'react';
 
 import { PageHeader } from '@/components/PageHeader';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { renderInlineCode } from '@/learn/CodeDrawer';
+import { language } from '@/learn/language';
 import { useLearning } from '@/learn/LearningContext';
-import { featureMatrix, topicById, topics } from '@/learn/registry';
+import { lessons } from '@/learn/lessons';
+import { type FeatureRow, featureMatrix, type Topic, topicById, topics } from '@/learn/registry';
+import { featuresIn, type Scope, scopeById, scopes, topicsIn } from '@/learn/scopes';
 import { cn } from 'cn';
 
 type Side = 'All' | 'Laravel' | 'Inertia';
 
 export default function LearnIndex() {
-    const { open, enabled, toggle } = useLearning();
+    const { enabled, toggle } = useLearning();
+    const { url } = usePage();
     const [side, setSide] = useState<Side>('All');
     const [query, setQuery] = useState('');
 
-    const rows = useMemo(() => {
-        const needle = query.toLowerCase();
-        return featureMatrix.filter(
-            (row) =>
-                (side === 'All' || row.side === side) &&
-                (!needle || `${row.feature} ${row.how} ${row.category}`.toLowerCase().includes(needle)),
-        );
-    }, [side, query]);
+    const params = new URLSearchParams(url.split('?')[1]);
+    const scope = scopeById.get(params.get('scope') ?? '');
 
-    const areas = useMemo(() => [...new Set(topics.map((topic) => topic.area))], []);
-    const laravelCount = featureMatrix.filter((row) => row.side === 'Laravel').length;
-    const inertiaCount = featureMatrix.length - laravelCount;
+    const choose = (id?: string) =>
+        router.replace({
+            url: id ? `/learn?scope=${id}` : '/learn',
+            preserveState: true,
+            preserveScroll: true,
+        });
+
+    const matches = (...text: string[]) => text.join(' ').toLowerCase().includes(query.trim().toLowerCase());
+
+    const shownTopics = (scope ? topicsIn(scope) : topics).filter(
+        (topic) =>
+            (side === 'All' || topic[side === 'Laravel' ? 'laravel' : 'inertia'].length > 0) &&
+            matches(topic.title, topic.summary, topic.area, ...topic.laravel, ...topic.inertia),
+    );
+    const rows = (scope ? featuresIn(scope) : featureMatrix).filter(
+        (row) => (side === 'All' || row.side === side) && matches(row.feature, row.how, row.category),
+    );
+    const groups = scope
+        ? [{ title: 'What to study', topics: shownTopics }]
+        : [...new Set(shownTopics.map((topic) => topic.area))].map((area) => ({
+              title: area,
+              topics: shownTopics.filter((topic) => topic.area === area),
+          }));
 
     return (
         <>
@@ -37,186 +70,287 @@ export default function LearnIndex() {
                         <GraduationCap className="size-7 text-violet-600" /> Learning hub
                     </span>
                 }
-                description="Shipyard is a real team task tracker built to exercise every major Laravel for Rust and Inertia v3 feature. This page maps each feature to the screen that uses it and the code that implements it."
+                description={
+                    <span className="block max-w-2xl">
+                        Pick a part of the architecture to see how it works in Shipyard, which features belong to it,
+                        and the code behind each one.
+                    </span>
+                }
+                actions={
+                    <div className="flex flex-wrap gap-2">
+                        <Button asChild>
+                            <Link href="/language" prefetch>
+                                <Languages /> {language.name} basics
+                            </Link>
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link href="/compare" prefetch>
+                                <ArrowRightLeft /> Compare with Laravel PHP
+                            </Link>
+                        </Button>
+                    </div>
+                }
             />
 
-            <section className="grid gap-4 md:grid-cols-3">
-                <HowTo step="1" title="Turn on Learning mode">
-                    The switch in the sidebar outlines every annotated section with a{' '}
-                    <span className="rounded-full border border-violet-300 bg-violet-50 px-1.5 text-[10px] font-semibold text-violet-700">
-                        🎓 Laravel + Inertia
-                    </span>{' '}
-                    badge.{' '}
-                    <button type="button" onClick={toggle} className="font-medium text-violet-700 underline">
-                        It's {enabled ? 'on' : 'off'}: toggle it
-                    </button>
-                </HowTo>
-                <HowTo step="2" title="Click a badge">
-                    A drawer explains what that part does, lists the features it uses, and shows the{' '}
-                    <strong>real source</strong>, read live from the files, with
-                    <code className="mx-1">file:line</code> references and an “Open in VS Code” link.
-                </HowTo>
-                <HowTo step="3" title="Try the real-time bits">
-                    Run <code>npm run dev</code> (server, queue worker, Reverb, scheduler, Vite), then open a project in
-                    two browsers as different users and move tasks around.
-                </HowTo>
-            </section>
-
-            <Architecture />
-
-            <section className="grid gap-4">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <h2 className="text-lg font-semibold">Feature matrix</h2>
-                        <p className="text-sm text-muted-foreground">
-                            {laravelCount} Laravel for Rust features and {inertiaCount} Inertia features, with how and
-                            where each one is used.
-                        </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <div className="flex rounded-lg border bg-card p-0.5 text-sm">
-                            {(['All', 'Laravel', 'Inertia'] as const).map((value) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    onClick={() => setSide(value)}
-                                    className={cn(
-                                        'rounded-md px-3 py-1',
-                                        side === value && 'bg-primary text-primary-foreground',
-                                    )}
-                                >
-                                    {value}
-                                </button>
-                            ))}
-                        </div>
-                        <label className="relative">
-                            <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
-                            <Input
-                                value={query}
-                                onChange={(event) => setQuery(event.target.value)}
-                                placeholder="Filter features…"
-                                className="w-56 bg-card pl-9"
-                            />
-                        </label>
-                    </div>
-                </div>
-
-                <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
-                    <table className="w-full min-w-[760px] text-sm">
-                        <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                            <tr>
-                                <th className="px-4 py-2 font-medium">Feature</th>
-                                <th className="px-4 py-2 font-medium">From</th>
-                                <th className="px-4 py-2 font-medium">How Shipyard uses it</th>
-                                <th className="px-4 py-2 font-medium">Where (click to see the code)</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {rows.map((row) => (
-                                <tr key={`${row.side}-${row.feature}`} className="align-top hover:bg-accent/30">
-                                    <td className="px-4 py-3">
-                                        <span className="font-medium">{row.feature}</span>
-                                        <span className="block text-xs text-muted-foreground">{row.category}</span>
-                                    </td>
-                                    <td className="px-4 py-3">
-                                        <SideBadge side={row.side} />
-                                    </td>
-                                    <td className="px-4 py-3 text-muted-foreground">{row.how}</td>
-                                    <td className="px-4 py-3">
-                                        <div className="flex flex-wrap gap-1">
-                                            {row.topics.map((id) => {
-                                                const topic = topicById.get(id);
-                                                if (!topic) return null;
-                                                return (
-                                                    <button
-                                                        key={id}
-                                                        type="button"
-                                                        onClick={() => open(id)}
-                                                        className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-left text-xs hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950"
-                                                    >
-                                                        <Code2 className="size-3 shrink-0 text-violet-600" />
-                                                        <span className="text-muted-foreground">
-                                                            {topic.area}:
-                                                        </span>{' '}
-                                                        {topic.title}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-
-            <section className="grid gap-6">
-                <div>
-                    <h2 className="text-lg font-semibold">Walkthrough by screen</h2>
-                    <p className="text-sm text-muted-foreground">
-                        Every annotated part of the app, grouped by where you'll find it.
-                    </p>
-                </div>
-                {areas.map((area) => (
-                    <div key={area} className="grid gap-3">
-                        <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">{area}</h3>
-                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                            {topics
-                                .filter((topic) => topic.area === area)
-                                .map((topic) => (
-                                    <article
-                                        key={topic.id}
-                                        className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm"
-                                    >
-                                        <h4 className="font-medium">{topic.title}</h4>
-                                        <p className="line-clamp-4 text-sm text-muted-foreground">
-                                            {renderInlineCode(topic.summary)}
-                                        </p>
-                                        <div className="flex flex-wrap gap-1">
-                                            {topic.laravel.slice(0, 4).map((item) => (
-                                                <span
-                                                    key={item}
-                                                    className="rounded bg-orange-50 px-1.5 py-0.5 text-[10px] text-orange-800 dark:bg-orange-950 dark:text-orange-300"
-                                                >
-                                                    {item}
-                                                </span>
-                                            ))}
-                                            {topic.inertia.slice(0, 3).map((item) => (
-                                                <span
-                                                    key={item}
-                                                    className="rounded bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-800 dark:bg-violet-950 dark:text-violet-300"
-                                                >
-                                                    {item}
-                                                </span>
-                                            ))}
-                                        </div>
-                                        <div className="mt-auto flex items-center justify-between gap-2 pt-1 text-sm">
-                                            <button
-                                                type="button"
-                                                onClick={() => open(topic.id)}
-                                                className="inline-flex items-center gap-1 font-medium text-violet-700 hover:underline dark:text-violet-300"
-                                            >
-                                                <Code2 className="size-4" /> Show the code
-                                            </button>
-                                            {topic.page && (
-                                                <Link
-                                                    href={topic.page}
-                                                    className="inline-flex items-center gap-1 text-muted-foreground hover:underline"
-                                                >
-                                                    See it live <ArrowRight className="size-3.5" />
-                                                </Link>
-                                            )}
-                                        </div>
-                                    </article>
-                                ))}
-                        </div>
-                    </div>
+            <nav aria-label="Scopes" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                <ScopeButton
+                    icon={LayoutGrid}
+                    title="Everything"
+                    count={topics.length}
+                    active={!scope}
+                    onClick={() => choose()}
+                />
+                {scopes.map((item) => (
+                    <ScopeButton
+                        key={item.id}
+                        icon={item.icon}
+                        title={item.title}
+                        count={topicsIn(item).length}
+                        active={item === scope}
+                        onClick={() => choose(item.id)}
+                    />
                 ))}
-            </section>
+            </nav>
+
+            {scope ? (
+                <ScopeIntro scope={scope} />
+            ) : (
+                <>
+                    <section className="grid gap-4 md:grid-cols-3">
+                        <HowTo step="1" title="Pick a scope">
+                            Start with “Controllers” or “Database queries” above. Each scope explains its job, then
+                            lists everything in the app that belongs to it.
+                        </HowTo>
+                        <HowTo step="2" title="Open the code">
+                            “Show the code” explains the part and shows the real source. Queries also get a step-by-step
+                            lesson with the SQL they run.
+                        </HowTo>
+                        <HowTo step="3" title="See it in place">
+                            Learning mode puts a badge on every explained part of the app.{' '}
+                            <Button variant="link" className="h-auto p-0" onClick={toggle}>
+                                It’s {enabled ? 'on' : 'off'}: turn it {enabled ? 'off' : 'on'}
+                            </Button>
+                        </HowTo>
+                    </section>
+                    <Architecture />
+                </>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    value={side}
+                    onValueChange={(value) => value && setSide(value as Side)}
+                    aria-label="Framework"
+                    className="bg-card"
+                >
+                    {(['All', 'Laravel', 'Inertia'] as const).map((value) => (
+                        <ToggleGroupItem key={value} value={value} className="px-3">
+                            {value}
+                        </ToggleGroupItem>
+                    ))}
+                </ToggleGroup>
+                <div className="relative w-full sm:w-72">
+                    <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <Input
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        placeholder={scope ? `Search in ${scope.title}` : 'Search everything'}
+                        aria-label="Search topics and features"
+                        className="bg-card pl-9"
+                    />
+                </div>
+            </div>
+
+            {shownTopics.length + rows.length === 0 && (
+                <Empty className="border">
+                    <EmptyHeader>
+                        <EmptyTitle>Nothing matches</EmptyTitle>
+                        <EmptyDescription>Try another word, or choose “Everything”.</EmptyDescription>
+                    </EmptyHeader>
+                </Empty>
+            )}
+
+            {groups.map(
+                (group) =>
+                    group.topics.length > 0 && (
+                        <section key={group.title} className="grid grid-cols-1 gap-3">
+                            <h2 className="text-lg font-semibold">{group.title}</h2>
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                {group.topics.map((topic) => (
+                                    <TopicCard key={topic.id} topic={topic} />
+                                ))}
+                            </div>
+                        </section>
+                    ),
+            )}
+
+            {rows.length > 0 && <FeatureTable rows={rows} />}
         </>
     );
 }
+
+function ScopeButton({
+    icon: Icon,
+    title,
+    count,
+    active,
+    onClick,
+}: {
+    icon: Scope['icon'];
+    title: string;
+    count: number;
+    active: boolean;
+    onClick: () => void;
+}) {
+    return (
+        <Button
+            variant={active ? 'default' : 'outline'}
+            aria-pressed={active}
+            onClick={onClick}
+            className="h-auto justify-start py-2.5 text-left whitespace-normal"
+        >
+            <Icon />
+            <span className="flex-1">{title}</span>
+            <span className="text-xs tabular-nums opacity-70">{count}</span>
+        </Button>
+    );
+}
+
+function ScopeIntro({ scope }: { scope: Scope }) {
+    return (
+        <section className="grid gap-4 rounded-xl border bg-card p-5 shadow-sm">
+            <div className="grid gap-1">
+                <h2 className="text-lg font-semibold">{scope.title}</h2>
+                <p className="max-w-3xl text-sm text-muted-foreground">{renderInlineCode(scope.summary)}</p>
+            </div>
+            <ol className="flex flex-wrap items-center gap-1.5 text-sm">
+                {scope.flow.map((step, index) => (
+                    <li key={step} className="flex items-center gap-1.5">
+                        <span className="rounded-lg border bg-muted/40 px-3 py-1.5">{renderInlineCode(step)}</span>
+                        {index < scope.flow.length - 1 && (
+                            <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                        )}
+                    </li>
+                ))}
+            </ol>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <FileCode className="size-4" /> Start reading at
+                {scope.files.map((file) => (
+                    <code key={file} className="rounded bg-muted px-1.5 py-0.5 break-all">
+                        {file}
+                    </code>
+                ))}
+            </div>
+        </section>
+    );
+}
+
+function TopicCard({ topic }: { topic: Topic }) {
+    const { open } = useLearning();
+
+    return (
+        <article className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm">
+            <div className="flex items-start justify-between gap-2">
+                <h3 className="font-medium">{topic.title}</h3>
+                {lessons[topic.id] && (
+                    <Badge variant="outline" className="shrink-0">
+                        <BookOpen /> Lesson
+                    </Badge>
+                )}
+            </div>
+            <p className="line-clamp-4 text-sm text-muted-foreground">
+                {renderInlineCode(lessons[topic.id]?.question ?? topic.summary)}
+            </p>
+            <div className="flex flex-wrap gap-1">
+                {topic.laravel.slice(0, 4).map((item) => (
+                    <Badge key={item} variant="secondary" className={tones.Laravel}>
+                        {item}
+                    </Badge>
+                ))}
+                {topic.inertia.slice(0, 3).map((item) => (
+                    <Badge key={item} variant="secondary" className={tones.Inertia}>
+                        {item}
+                    </Badge>
+                ))}
+            </div>
+            <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+                <Button variant="outline" size="sm" onClick={() => open(topic.id)}>
+                    <Code2 /> {lessons[topic.id] ? 'Study it' : 'Show the code'}
+                </Button>
+                {topic.page && (
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={topic.page}>
+                            See it live <ArrowRight />
+                        </Link>
+                    </Button>
+                )}
+            </div>
+        </article>
+    );
+}
+
+function FeatureTable({ rows }: { rows: FeatureRow[] }) {
+    const { open } = useLearning();
+
+    return (
+        <section className="grid grid-cols-1 gap-3">
+            <div>
+                <h2 className="text-lg font-semibold">Feature matrix</h2>
+                <p className="text-sm text-muted-foreground">
+                    {rows.length} {rows.length === 1 ? 'feature' : 'features'}, with how and where each one is used.
+                </p>
+            </div>
+            <div className="rounded-xl border bg-card shadow-sm">
+                <Table className="min-w-[760px]">
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead className="pl-4">Feature</TableHead>
+                            <TableHead>From</TableHead>
+                            <TableHead>How Shipyard uses it</TableHead>
+                            <TableHead>Where</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {rows.map((row) => (
+                            <TableRow key={`${row.side}-${row.feature}`} className="align-top *:whitespace-normal">
+                                <TableCell className="pl-4 align-top">
+                                    <span className="font-medium">{row.feature}</span>
+                                    <span className="block text-xs text-muted-foreground">{row.category}</span>
+                                </TableCell>
+                                <TableCell className="align-top">
+                                    <SideBadge side={row.side} />
+                                </TableCell>
+                                <TableCell className="align-top text-muted-foreground">{row.how}</TableCell>
+                                <TableCell className="align-top">
+                                    <div className="flex flex-wrap gap-1">
+                                        {row.topics.map((id) => (
+                                            <Button
+                                                key={id}
+                                                variant="outline"
+                                                size="sm"
+                                                className="h-auto py-1 text-left text-xs whitespace-normal"
+                                                onClick={() => open(id)}
+                                            >
+                                                <Code2 className="text-violet-600" /> {topicById.get(id)?.title}
+                                            </Button>
+                                        ))}
+                                    </div>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
+        </section>
+    );
+}
+
+const tones = {
+    Laravel: 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
+    Inertia: 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
+};
 
 function HowTo({ step, title, children }: { step: string; title: string; children: React.ReactNode }) {
     return (
@@ -234,16 +368,9 @@ function HowTo({ step, title, children }: { step: string; title: string; childre
 
 function SideBadge({ side }: { side: 'Laravel' | 'Inertia' }) {
     return (
-        <span
-            className={cn(
-                'rounded-full px-2 py-0.5 text-xs font-medium',
-                side === 'Laravel'
-                    ? 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300'
-                    : 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300',
-            )}
-        >
+        <Badge variant="secondary" className={tones[side]}>
             {side}
-        </span>
+        </Badge>
     );
 }
 
@@ -299,15 +426,15 @@ function Architecture() {
                     { side: 'Laravel', label: 'Valid<Input>', detail: 'validates + authorizes' },
                     { side: 'Laravel', label: 'create! / update!', detail: 'model hooks + events' },
                     { side: 'Laravel', label: 'flash + redirect', detail: '303 back' },
-                    { side: 'Inertia', label: 'Errors or toast', detail: 'per error bag' },
+                    { side: 'Inertia', label: 'Errors or toast', detail: 'optimistic props kept or undone' },
                 ]}
             />
             <Flow
                 title="A real-time update"
                 steps={[
                     { side: 'Laravel', label: 'Updated<Task>', detail: 'model event' },
-                    { side: 'Laravel', label: 'Listener', detail: 'dispatches TaskChanged' },
-                    { side: 'Laravel', label: 'Queue → Reverb', detail: 'private projects.{id}' },
+                    { side: 'Laravel', label: 'Listener', detail: 'records it, sends TaskChanged' },
+                    { side: 'Laravel', label: 'Queue → Reverb', detail: 'projects.{id} + tasks.{id}' },
                     { side: 'Browser', label: 'Echo', detail: 'WebSocket message' },
                     { side: 'Inertia', label: 'Live prop reload', detail: 'only: ["tasks"]' },
                 ]}

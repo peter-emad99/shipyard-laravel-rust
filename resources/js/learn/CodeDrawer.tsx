@@ -1,57 +1,79 @@
 import { Link } from '@inertiajs/react';
-import { BookOpen, Check, Copy, ExternalLink, FileCode2, X } from 'lucide-react';
+import { BookOpen, Check, Copy, ExternalLink, FileCode2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+
 import { highlight } from './highlight';
+import { type Lesson, lessons } from './lessons';
 import { topicById, type Topic } from './registry';
 import { type CodeRef, extractSnippet, languageOf, loadSource, type Snippet } from './source';
 
 export function CodeDrawer({ topicId, onClose }: { topicId: string | null; onClose: () => void }) {
     const topic = topicId ? topicById.get(topicId) : undefined;
 
-    useEffect(() => {
-        if (!topic) return;
-        const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [topic, onClose]);
-
-    if (!topic) return null;
-
     return (
-        <div className="fixed inset-0 z-50 flex justify-end">
-            <button
-                type="button"
-                aria-label="Close"
-                onClick={onClose}
-                className="absolute inset-0 bg-black/30 backdrop-blur-[1px]"
-            />
-            <aside className="relative flex h-full w-full max-w-3xl flex-col overflow-hidden border-l bg-background shadow-2xl animate-in slide-in-from-right">
-                <header className="flex items-start justify-between gap-4 border-b px-6 py-4">
-                    <div className="grid gap-1">
-                        <p className="text-xs font-medium tracking-wide text-violet-600 uppercase">
-                            How it's built · {topic.area}
-                        </p>
-                        <h2 className="text-lg font-semibold">{topic.title}</h2>
-                    </div>
-                    <button type="button" onClick={onClose} className="rounded-md p-1 hover:bg-accent">
-                        <X className="size-5" />
-                    </button>
-                </header>
-                <div className="grid gap-6 overflow-y-auto px-6 py-5">
-                    <TopicSummary topic={topic} />
-                    {topic.refs.map((ref) => (
-                        <CodeBlock key={`${ref.path}:${ref.anchor}:${ref.nth ?? 1}`} codeRef={ref} />
+        <Sheet open={topic !== undefined} onOpenChange={(open) => !open && onClose()}>
+            <SheetContent className="w-full gap-0 sm:max-w-3xl">
+                {topic && (
+                    <>
+                        <SheetHeader className="border-b px-6 py-4">
+                            <SheetDescription className="text-xs font-medium tracking-wide text-violet-600 uppercase dark:text-violet-300">
+                                How it's built · {topic.area}
+                            </SheetDescription>
+                            <SheetTitle className="text-lg">{topic.title}</SheetTitle>
+                        </SheetHeader>
+                        <div className="grid min-h-0 flex-1 content-start gap-6 overflow-y-auto px-6 py-5">
+                            <TopicSummary topic={topic} />
+                            {lessons[topic.id] && <QueryLesson lesson={lessons[topic.id]} />}
+                            {topic.refs.map((ref) => (
+                                <CodeBlock key={`${ref.path}:${ref.anchor}:${ref.nth ?? 1}`} codeRef={ref} />
+                            ))}
+                            <p className="text-xs text-muted-foreground">
+                                Snippets are read from the running app's real source files.{' '}
+                                <Link href="/learn" className="underline" onClick={onClose}>
+                                    See every feature in the Learning hub →
+                                </Link>
+                            </p>
+                        </div>
+                    </>
+                )}
+            </SheetContent>
+        </Sheet>
+    );
+}
+
+/** Walks through a query in plain words: the question it answers, each step, and what to change. */
+export function QueryLesson({ lesson }: { lesson: Lesson }) {
+    return (
+        <section className="grid gap-4 rounded-lg border bg-muted/30 p-4 text-sm">
+            <div>
+                <h3 className="text-xs font-semibold text-muted-foreground">The question it answers</h3>
+                <p className="font-medium">{renderInlineCode(lesson.question)}</p>
+            </div>
+            <div className="grid gap-1.5">
+                <h3 className="text-xs font-semibold text-muted-foreground">How it works, step by step</h3>
+                <ol className="grid list-decimal gap-1.5 pl-5">
+                    {lesson.steps.map((step) => (
+                        <li key={step}>{renderInlineCode(step)}</li>
                     ))}
-                    <p className="text-xs text-muted-foreground">
-                        Snippets are read from the running app's real source files.{' '}
-                        <Link href="/learn" className="underline" onClick={onClose}>
-                            See every feature in the Learning hub →
-                        </Link>
-                    </p>
-                </div>
-            </aside>
-        </div>
+                </ol>
+            </div>
+            <div className="grid gap-1.5">
+                <h3 className="text-xs font-semibold text-muted-foreground">Roughly the SQL</h3>
+                <pre className="overflow-x-auto rounded-md bg-zinc-950 p-3 text-xs leading-relaxed text-zinc-100">
+                    <code>{lesson.sql}</code>
+                </pre>
+            </div>
+            <div>
+                <h3 className="text-xs font-semibold text-muted-foreground">Why it’s written this way</h3>
+                <p>{renderInlineCode(lesson.why)}</p>
+            </div>
+            <div>
+                <h3 className="text-xs font-semibold text-muted-foreground">Try it yourself</h3>
+                <p>{renderInlineCode(lesson.tryIt)}</p>
+            </div>
+        </section>
     );
 }
 

@@ -1,10 +1,9 @@
 import { Link, router, useRemember } from '@inertiajs/react';
 import { Search } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { type FormEvent, useEffect, useEffectEvent, useState } from 'react';
 
 import { PageHeader, Panel } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/TaskBadges';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Explain } from '@/learn/Explain';
 import { colorDot } from '@/lib/format';
@@ -20,9 +19,36 @@ interface Props {
 export default function Index({ search, tasks, projects }: Props) {
     const [q, setQ] = useRemember(search.q, 'search.q');
 
+    const [searching, setSearching] = useState(false);
+
+    // A newer visit cancels the one before it, so a slow answer never replaces a later one.
+    const run = () => {
+        if (q.trim() === search.q) return;
+        router.get(
+            '/search',
+            { q: q.trim() || undefined },
+            {
+                only: ['search', 'tasks', 'projects'],
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+                showProgress: false,
+                onStart: () => setSearching(true),
+                onFinish: (visit) => setSearching(visit.interrupted ?? false),
+            },
+        );
+    };
+
+    const onType = useEffectEvent(run);
+
+    useEffect(() => {
+        const timer = setTimeout(onType, 250);
+        return () => clearTimeout(timer);
+    }, [q]);
+
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        router.get('/search', { q }, { preserveState: true });
+        run();
     };
 
     return (
@@ -33,21 +59,24 @@ export default function Index({ search, tasks, projects }: Props) {
             />
             <Explain id="search.index" className="grid max-w-3xl gap-6">
                 <form onSubmit={submit} className="flex gap-2">
-                    <label className="relative flex-1">
+                    <div className="relative flex-1">
                         <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                         <Input
                             value={q}
                             onChange={(event) => setQ(event.target.value)}
                             placeholder="Try “page”, “redirects”, or “queues”…"
+                            aria-label="Search"
                             className="bg-card pl-9"
                             autoFocus
                         />
-                    </label>
-                    <Button type="submit">Search</Button>
+                    </div>
                 </form>
 
                 {tasks && projects && (
-                    <>
+                    <div
+                        aria-busy={searching}
+                        className={cn('grid grid-cols-1 gap-6 transition-opacity', searching && 'opacity-60')}
+                    >
                         <Panel title={`Projects (${projects.length})`}>
                             {projects.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">No matching projects.</p>
@@ -93,7 +122,7 @@ export default function Index({ search, tasks, projects }: Props) {
                                 </ul>
                             )}
                         </Panel>
-                    </>
+                    </div>
                 )}
             </Explain>
         </>

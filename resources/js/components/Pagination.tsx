@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-import { cn } from 'cn';
+import { Button } from '@/components/ui/button';
 import { decodeLabel } from '@/lib/format';
 import type { Paginator } from '@/types';
 
@@ -16,24 +16,15 @@ export function Pagination({ paginator, only }: { paginator: Paginator<unknown>;
             <div className="flex flex-wrap gap-1">
                 {paginator.links.map((link, index) =>
                     link.url ? (
-                        <Link
-                            key={index}
-                            href={link.url}
-                            only={only}
-                            preserveScroll
-                            preserveState
-                            prefetch
-                            className={cn(
-                                'rounded-md border px-2.5 py-1 hover:bg-accent',
-                                link.active && 'border-primary bg-primary text-primary-foreground hover:bg-primary',
-                            )}
-                        >
-                            {decodeLabel(link.label)}
-                        </Link>
+                        <Button key={index} asChild size="sm" variant={link.active ? 'default' : 'outline'}>
+                            <Link href={link.url} only={only} preserveScroll preserveState prefetch>
+                                {decodeLabel(link.label)}
+                            </Link>
+                        </Button>
                     ) : (
-                        <span key={index} className="px-2.5 py-1 text-muted-foreground">
+                        <Button key={index} size="sm" variant="ghost" disabled>
                             {decodeLabel(link.label)}
-                        </span>
+                        </Button>
                     ),
                 )}
             </div>

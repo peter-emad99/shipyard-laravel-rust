@@ -14,17 +14,37 @@ export function ActivityFeed({ entries }: { entries: ActivityEntry[] }) {
                     {entry.user ? <Avatar user={entry.user} /> : <span className="size-7 rounded-full bg-muted" />}
                     <p className="min-w-0 flex-1">
                         <span className="font-medium">{entry.user?.name ?? 'Someone'}</span>{' '}
-                        <span className="text-muted-foreground">{entry.description}</span>{' '}
-                        {entry.subject.kind === 'task' && (
-                            <Link href={entry.subject.url} className="font-medium hover:underline">
-                                · {entry.subject.title}
-                            </Link>
-                        )}
+                        <Description entry={entry} />
                         <span className="block text-xs text-muted-foreground">{entry.when}</span>
                     </p>
                 </li>
             ))}
         </ol>
+    );
+}
+
+/** Links the quoted title inside the description, or adds the title when it isn't quoted. */
+function Description({ entry }: { entry: ActivityEntry }) {
+    const { title, url } = entry.subject;
+    const [before, ...after] = entry.description.split(`“${title}”`);
+    const link = (
+        <Link href={url} className="font-medium text-foreground hover:underline">
+            {title}
+        </Link>
+    );
+
+    return (
+        <span className="text-muted-foreground">
+            {before}
+            {after.length > 0 ? (
+                <>
+                    {link}
+                    {after.join(`“${title}”`)}
+                </>
+            ) : (
+                entry.subject.kind === 'task' && <> · {link}</>
+            )}
+        </span>
     );
 }
 

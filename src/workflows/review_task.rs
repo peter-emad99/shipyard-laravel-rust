@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::http::handlers::tasks;
 use crate::models::{Comment, Project, Task, TaskStatus, User};
 use crate::notifications::{InboxNotice, ReviewRequestedNotice};
+use crate::support::actor;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
@@ -63,6 +64,8 @@ impl ReviewTask {
     }
 
     async fn complete(&self, reviewer_id: i64) -> laravel::Result<()> {
+        actor::set(reviewer_id);
+
         let mut task = Task::find_or_fail(self.task_id).await?;
 
         update!(task {
@@ -82,6 +85,8 @@ impl ReviewTask {
     }
 
     async fn send_back(&self, reviewer_id: i64, note: String) -> laravel::Result<()> {
+        actor::set(reviewer_id);
+
         let mut task = Task::find_or_fail(self.task_id).await?;
 
         update!(task {

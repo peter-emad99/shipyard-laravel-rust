@@ -1,6 +1,8 @@
+use app::events::ProjectChanged;
 use app::jobs::ExportProject;
-use app::models::{MemberRole, Membership, Project, User};
+use app::models::{MemberRole, Membership, Project, Task, TaskStatus, User};
 use app::notifications::TaskAssignedNotice;
+use laravel::broadcast;
 use laravel::model::{create, joined, update};
 use laravel::notification;
 use laravel::queue;
@@ -223,6 +225,168 @@ async fn exporting_queues_a_job_on_the_exports_queue(app: Application) -> larave
         .assert_redirect();
 
     queue.assert_pushed_where::<ExportProject>(|job| job.project_id == project.id && job.queue() == "exports");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_failed_membership_rolls_the_project_back(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    laravel::db::query!("DROP TABLE project_user").statement().await?;
+
+    app.post("/projects")
+        .acting_as(&user)
+        .form([("name", "Rocket"), ("color", "violet")])
+        .await
+        .assert_server_error();
+
+    assert_eq!(Project::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn project_stats_count_total_done_and_overdue(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+    let yesterday = laravel::now().date().yesterday()?;
+
+    create!(Task {
+        project: &project,
+        creator: &owner,
+        title: "Late",
+        due_on: Some(yesterday)
+    })
+    .await?;
+    create!(Task {
+        project: &project,
+        creator: &owner,
+        title: "Open"
+    })
+    .await?;
+    create!(Task {
+        project: &project,
+        creator: &owner,
+        title: "Done late",
+        due_on: Some(yesterday),
+        completed_at: laravel::now()
+    })
+    .await?;
+
+    app.get(format!("/projects/{}", project.slug))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .load_deferred_props()
+        .await
+        .equals("stats.total", 3)
+        .equals("stats.done", 1)
+        .equals("stats.overdue", 1)
+        .equals("stats.progress", 33);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dashboard_insights_count_every_status(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+
+    create!(Task {
+        project: &project,
+        creator: &owner,
+        title: "One"
+    })
+    .await?;
+    create!(Task {
+        project: &project,
+        creator: &owner,
+        title: "Two"
+    })
+    .await?;
+
+    app.get("/dashboard")
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .equals("stats.projects", 1)
+        .load_deferred_groups(&["insights"])
+        .await
+        .equals(
+            "insights.by_status",
+            json!([
+                { "status": "todo", "count": 2 },
+                { "status": "in_progress", "count": 0 },
+                { "status": "review", "count": 0 },
+                { "status": "done", "count": 0 },
+            ]),
+        );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_project_returns_you_to_where_you_were(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.post("/projects")
+        .acting_as(&user)
+        .from("/dashboard")
+        .form([("name", "Rocket"), ("color", "violet")])
+        .await
+        .assert_redirect_to("/dashboard");
+
+    app.get("/dashboard")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .equals("stats.projects", 1);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_task_can_start_in_any_column(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+
+    app.post(format!("/projects/{}/tasks", project.slug))
+        .acting_as(&owner)
+        .json(json!({ "title": "Shipped", "priority": "low", "status": "done" }))
+        .await
+        .assert_redirect();
+
+    let task = Task::query().first_or_fail().await?;
+    assert_eq!(task.status, TaskStatus::Done);
+    assert!(task.completed_at.is_some());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn membership_changes_are_broadcast_and_recorded(app: Application) -> laravel::Result<()> {
+    let _notifications = notification::fake();
+    let broadcasts = broadcast::fake();
+    let owner = User::factory().create().await?;
+    let teammate = create!(User::factory() { name: "Ada" }).await?;
+    let project = project_with(&owner, &[]).await?;
+    let channel = format!("private-projects.{}", project.id);
+
+    app.post(format!("/projects/{}/members", project.slug))
+        .acting_as(&owner)
+        .form([("email", teammate.email.as_str()), ("role", "editor")])
+        .await
+        .assert_redirect();
+
+    broadcasts.assert_broadcasted_where::<ProjectChanged>(|event| {
+        event.channels == [channel.clone()] && event.payload["summary"] == "added Ada as an editor"
+    });
+    app.assert_database_has(
+        "activities",
+        json!({ "user_id": owner.id, "description": "added Ada as an editor" }),
+    )
+    .await;
 
     Ok(())
 }

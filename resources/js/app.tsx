@@ -51,6 +51,13 @@ function isPageNavigation(options: VisitOptions): boolean {
     );
 }
 
+// Pages prefetched before a change would open with the old data.
+if (typeof document !== 'undefined') {
+    router.on('finish', ({ detail: { visit } }) => {
+        if (visit.method !== 'get') router.flushAll();
+    });
+}
+
 if (import.meta.env.DEV && typeof document !== 'undefined') {
     document.addEventListener('laravel:restarted', (event) => {
         event.preventDefault();

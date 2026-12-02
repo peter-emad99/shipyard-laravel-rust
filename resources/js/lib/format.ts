@@ -40,6 +40,8 @@ export const colorDot: Record<ProjectColor, string> = {
     violet: 'bg-violet-500',
 };
 
+export const projectColors = Object.keys(colorDot) as ProjectColor[];
+
 export const colorBar: Record<ProjectColor, string> = {
     indigo: 'from-indigo-500 to-indigo-400',
     emerald: 'from-emerald-500 to-emerald-400',

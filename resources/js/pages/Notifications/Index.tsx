@@ -1,8 +1,9 @@
-import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
+import { InfiniteScroll, Link, router, usePage } from '@inertiajs/react';
 import { Bell, CheckCheck } from 'lucide-react';
 
 import { LocalTime } from '@/components/LocalTime';
 import { PageHeader } from '@/components/PageHeader';
+import { Button } from '@/components/ui/button';
 import { Explain } from '@/learn/Explain';
 import type { CursorPaginator, InboxItem } from '@/types';
 import { cn } from 'cn';
@@ -17,16 +18,19 @@ export default function Index({ items }: { items: CursorPaginator<InboxItem> }) 
                 description="Delivered by the custom “inbox” notification channel. The unread badge updates live."
                 actions={
                     <Explain id="inbox.read" inline>
-                        <Link
-                            href="/notifications/read"
-                            method="post"
-                            as="button"
-                            preserveScroll
+                        <Button
+                            variant="outline"
                             disabled={!unread}
-                            className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3 py-2 text-sm hover:bg-accent disabled:opacity-50"
+                            onClick={() =>
+                                router.post(
+                                    '/notifications/read',
+                                    {},
+                                    { preserveScroll: true, optimistic: () => ({ unread: 0 }) },
+                                )
+                            }
                         >
-                            <CheckCheck className="size-4" /> Mark all read
-                        </Link>
+                            <CheckCheck /> Mark all read
+                        </Button>
                     </Explain>
                 }
             />

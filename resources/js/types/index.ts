@@ -45,6 +45,8 @@ export interface Project {
     owner?: User;
     tasks_count?: number;
     open_tasks_count?: number;
+    /** Set on an optimistic card until the server’s one replaces it. */
+    pending?: boolean;
 }
 
 export interface Attachment {
@@ -72,9 +74,28 @@ export interface Task {
     updated_at: string;
     project?: Project;
     creator?: User;
-    assignee?: User | null;
+    assignee?: UserSummary | User | null;
+    /** Set on an optimistic row until the server's one replaces it. */
+    pending?: boolean;
     attachments?: Attachment[];
     comments_count?: number;
+}
+
+/** Built by `stats_for` in src/http/handlers/projects.rs. */
+export interface ProjectStats {
+    total: number;
+    done: number;
+    overdue: number;
+    progress: number;
+    computed_at: string;
+}
+
+/** The payload of the `TaskChanged` and `ProjectChanged` broadcasts (src/events/mod.rs). */
+export interface ChangeEvent {
+    project_id: number;
+    actor_id: number | null;
+    actor: string | null;
+    summary: string | null;
 }
 
 /** Built by `describe_activity` in src/http/handlers/dashboard.rs. */

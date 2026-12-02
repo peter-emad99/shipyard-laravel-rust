@@ -1,14 +1,17 @@
+use laravel::broadcast;
 use laravel::event::{Event, listener};
-use laravel::model::{Created, Deleted, Updated};
+use laravel::model::{Changes, Created, Deleted, Updated};
 use laravel::notification;
 use laravel::prelude::*;
 use laravel::queue::events::JobProcessed;
 use laravel::workflow::events::RunFailed;
+use serde::Serialize;
 
-use crate::events::{TaskAssigned, TaskChanged, TaskCompleted};
+use crate::events::{ProjectChanged, TaskAssigned, TaskChanged, TaskCompleted, TaskDeleted};
 use crate::jobs::{DeliverWebhook, ForgetProjectStats};
 use crate::models::{Activity, Comment, Project, Task, User};
 use crate::notifications::TaskAssignedNotice;
+use crate::support::actor;
 use crate::workflows::OnboardUser;
 
 #[listener]
@@ -26,29 +29,64 @@ pub async fn start_onboarding(event: Event<Created<User>>) -> laravel::Result<()
 #[listener]
 pub async fn record_task_created(event: Event<Created<Task>>) -> laravel::Result<()> {
     let task = &event.model;
+    let actor_id = actor::id().or(Some(task.creator_id));
+    let summary = format!("created “{}”", task.title);
 
-    Activity::record_for_task(task, Some(task.creator_id), format!("created “{}”", task.title)).await?;
+    Activity::record_for_task(task, actor_id, &summary).await?;
 
-    broadcast_change(task, "created").await
+    broadcast_task(task, "created", actor_id, Some(summary)).await
 }
 
 #[listener]
 pub async fn record_task_updated(event: Event<Updated<Task>>) -> laravel::Result<()> {
     let task = &event.model;
+    let summary = describe_task_changes(task, &event.changes).await?;
 
-    if event.changes.has(Task::status) {
-        let status = serde_json::to_value(task.status)?;
-        let label = status.as_str().unwrap_or_default().headline();
-
-        Activity::record_for_task(task, None, format!("moved “{}” to {label}", task.title)).await?;
+    if let Some(summary) = &summary {
+        Activity::record_for_task(task, actor::id(), summary).await?;
     }
 
-    broadcast_change(task, "updated").await
+    broadcast_task(task, "updated", actor::id(), summary).await
+}
+
+/// The task's own activities point at a row that's gone, so the project records the deletion...
+#[listener]
+pub async fn record_task_deleted(event: Event<Deleted<Task>>) -> laravel::Result<()> {
+    let task = &event.model;
+    let summary = format!("deleted “{}”", task.title);
+
+    if let Some(project) = Project::find(task.project_id).await? {
+        Activity::record_for_project(&project, actor::id(), &summary).await?;
+    }
+
+    TaskDeleted {
+        task_id: task.id,
+        actor_id: actor::id(),
+        actor: name_of(actor::id()).await?,
+    }
+    .dispatch()
+    .await?;
+
+    broadcast_task(task, "deleted", actor::id(), Some(summary)).await
 }
 
 #[listener]
-pub async fn record_task_deleted(event: Event<Deleted<Task>>) -> laravel::Result<()> {
-    broadcast_change(&event.model, "deleted").await
+pub async fn record_project_updated(event: Event<Updated<Project>>) -> laravel::Result<()> {
+    let project = &event.model;
+    let changes = &event.changes;
+
+    let summary = if changes.has(Project::archived_at) {
+        match project.archived_at {
+            Some(_) => "archived the project".to_string(),
+            None => "restored the project".to_string(),
+        }
+    } else if changes.has(Project::name) {
+        format!("renamed the project to “{}”", project.name)
+    } else {
+        "updated the project".to_string()
+    };
+
+    record_project_change(project, summary).await
 }
 
 #[listener(queued, tries = 3, backoff = 10.seconds())]
@@ -104,32 +142,113 @@ pub async fn log_failed_workflow(event: Event<RunFailed>) {
     tracing::error!(run = %event.run_id, error = %event.error, "a workflow run failed");
 }
 
-async fn broadcast_change(task: &Task, action: &str) -> laravel::Result<()> {
-    TaskChanged {
+#[listener]
+pub async fn broadcast_new_comment(event: Event<Created<Comment>>) -> laravel::Result<()> {
+    let task = Task::find_or_fail(event.model.task_id).await?;
+    let summary = format!("commented on “{}”", task.title);
+
+    broadcast_task(&task, "commented", Some(event.model.user_id), Some(summary)).await
+}
+
+#[listener]
+pub async fn broadcast_deleted_comment(event: Event<Deleted<Comment>>) -> laravel::Result<()> {
+    match Task::find(event.model.task_id).await? {
+        Some(task) => broadcast_task(&task, "uncommented", Some(event.model.user_id), None).await,
+        None => Ok(()),
+    }
+}
+
+/// Memberships are written through the pivot, which dispatches no model events, so the members
+/// handlers call this themselves...
+pub async fn record_project_change(project: &Project, summary: String) -> laravel::Result<()> {
+    let actor_id = actor::id();
+
+    Activity::record_for_project(project, actor_id, &summary).await?;
+
+    ProjectChanged {
+        project_id: project.id,
+        actor_id,
+        actor: name_of(actor_id).await?,
+        summary: Some(summary),
+    }
+    .dispatch()
+    .await
+}
+
+async fn describe_task_changes(task: &Task, changes: &Changes<Task>) -> laravel::Result<Option<String>> {
+    let title = &task.title;
+    let mut parts = Vec::new();
+
+    if changes.has(Task::status) {
+        parts.push(format!("moved “{title}” to {}", label(task.status)?));
+    }
+
+    if changes.has(Task::assignee_id) {
+        parts.push(match name_of(task.assignee_id).await? {
+            Some(name) => format!("assigned “{title}” to {name}"),
+            None => format!("unassigned “{title}”"),
+        });
+    }
+
+    if changes.has(Task::priority) {
+        parts.push(format!(
+            "set “{title}” to {} priority",
+            label(task.priority)?.to_lowercase()
+        ));
+    }
+
+    if changes.has(Task::due_on) {
+        parts.push(match task.due_on {
+            Some(day) => format!("made “{title}” due {}", day.strftime("%b %-d")),
+            None => format!("cleared the due date of “{title}”"),
+        });
+    }
+
+    if changes.has(Task::title) {
+        let previous: &String = changes.old(Task::title);
+        parts.push(format!("renamed “{previous}” to “{title}”"));
+    }
+
+    if changes.has(Task::body) {
+        parts.push(format!("edited the description of “{title}”"));
+    }
+
+    Ok((!parts.is_empty()).then(|| parts.join(", ")))
+}
+
+fn label(value: impl Serialize) -> laravel::Result<String> {
+    let value = serde_json::to_value(value)?;
+
+    Ok(value.as_str().unwrap_or_default().headline())
+}
+
+async fn name_of(user_id: Option<i64>) -> laravel::Result<Option<String>> {
+    match user_id {
+        Some(id) => Ok(User::find(id).await?.map(|user| user.name)),
+        None => Ok(None),
+    }
+}
+
+async fn broadcast_task(
+    task: &Task,
+    action: &str,
+    actor_id: Option<i64>,
+    summary: Option<String>,
+) -> laravel::Result<()> {
+    // The tab that made the change gets the new props in its own response...
+    broadcast::event(TaskChanged {
         project_id: task.project_id,
         task_id: task.id,
         action: action.into(),
-    }
-    .dispatch()
+        actor_id,
+        actor: name_of(actor_id).await?,
+        summary,
+    })
+    .to_others()
     .await?;
 
     ForgetProjectStats {
         project_id: task.project_id,
-    }
-    .dispatch()
-    .await?;
-
-    Ok(())
-}
-
-#[listener]
-pub async fn broadcast_new_comment(event: Event<Created<Comment>>) -> laravel::Result<()> {
-    let task = Task::find_or_fail(event.model.task_id).await?;
-
-    TaskChanged {
-        project_id: task.project_id,
-        task_id: task.id,
-        action: "commented".into(),
     }
     .dispatch()
     .await?;

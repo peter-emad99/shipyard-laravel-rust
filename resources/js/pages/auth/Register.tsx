@@ -2,7 +2,9 @@ import { Form, Link } from '@inertiajs/react';
 
 import { Field } from '@/components/Field';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Explain } from '@/learn/Explain';
 
 export default function Register() {
@@ -38,12 +40,13 @@ export default function Register() {
                         <Field label="Confirm password" error={errors.password_confirmation}>
                             <Input type="password" name="password_confirmation" autoComplete="new-password" required />
                         </Field>
-                        <label className="grid gap-1 text-sm">
-                            <span className="flex items-center gap-2">
-                                <input type="checkbox" name="terms" value="1" /> I accept the (imaginary) terms
-                            </span>
+                        <div className="grid gap-1 text-sm">
+                            <div className="flex items-center gap-2">
+                                <Checkbox id="terms" name="terms" value="1" aria-invalid={Boolean(errors.terms)} />
+                                <Label htmlFor="terms">I accept the (imaginary) terms</Label>
+                            </div>
                             {errors.terms && <span className="text-xs text-destructive">{errors.terms}</span>}
-                        </label>
+                        </div>
                         <Button type="submit" disabled={processing}>
                             {processing ? 'Creating…' : 'Create account'}
                         </Button>

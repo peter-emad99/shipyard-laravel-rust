@@ -1,8 +1,9 @@
-import { Form } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 
 import { PageHeader } from '@/components/PageHeader';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { Explain } from '@/learn/Explain';
-import { cn } from 'cn';
 
 interface Props {
     mine: Record<string, boolean | string>;
@@ -42,32 +43,24 @@ function FlagRow({ name, scope, active }: { name: string; scope: 'me' | 'everyon
                 <p className="font-mono text-sm font-medium">{name}</p>
                 <p className="text-xs text-muted-foreground">{descriptions[name]}</p>
             </div>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{scope === 'me' ? 'for me' : 'everyone'}</span>
-            <Form
-                action="/admin/features"
-                method="put"
-                transform={() => ({ name, scope, active: !active })}
-                options={{ preserveScroll: true }}
-            >
-                {({ processing }) => (
-                    <button
-                        type="submit"
-                        disabled={processing}
-                        aria-pressed={active}
-                        className={cn(
-                            'relative h-6 w-11 rounded-full transition',
-                            active ? 'bg-violet-600' : 'bg-zinc-300 dark:bg-zinc-700',
-                        )}
-                    >
-                        <span
-                            className={cn(
-                                'absolute top-0.5 size-5 rounded-full bg-white shadow transition-all',
-                                active ? 'left-[22px]' : 'left-0.5',
-                            )}
-                        />
-                    </button>
-                )}
-            </Form>
+            <Badge variant="secondary">{scope === 'me' ? 'for me' : 'everyone'}</Badge>
+            <Switch
+                checked={active}
+                aria-label={name}
+                onCheckedChange={(next) =>
+                    router.put(
+                        '/admin/features',
+                        { name, scope, active: next },
+                        {
+                            preserveScroll: true,
+                            optimistic: (props) =>
+                                scope === 'me'
+                                    ? { mine: { ...(props.mine as Props['mine']), [name]: next } }
+                                    : { everyone: { maintenance_banner: next } },
+                        },
+                    )
+                }
+            />
         </div>
     );
 }

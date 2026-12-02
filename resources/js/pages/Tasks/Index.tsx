@@ -1,16 +1,23 @@
 import { Link, router } from '@inertiajs/react';
-import { Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 import { Avatar } from '@/components/Avatar';
-import { Select } from '@/components/Field';
+import { OptionSelect } from '@/components/OptionSelect';
 import { PageHeader } from '@/components/PageHeader';
 import { Pagination } from '@/components/Pagination';
-import { DueDate, PriorityLabel, StatusBadge } from '@/components/TaskBadges';
+import { DueDate, PriorityLabel } from '@/components/TaskBadges';
+import { NewTaskInProjectDialog } from '@/components/tasks/NewTaskInProjectDialog';
+import { priorityOptions, statusOptions } from '@/components/tasks/options';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Explain } from '@/learn/Explain';
-import { colorDot, priorities, statuses } from '@/lib/format';
-import type { Paginator, Priority, Task, TaskStatus } from '@/types';
+import { colorDot } from '@/lib/format';
+import type { Paginator, Priority, RecentProject, Task, TaskStatus } from '@/types';
 import { cn } from 'cn';
 
 interface Filters {
@@ -20,7 +27,15 @@ interface Filters {
     scope: 'assigned' | 'created' | 'all';
 }
 
-export default function Index({ tasks, filters }: { tasks: Paginator<Task>; filters: Filters }) {
+export default function Index({
+    tasks,
+    filters,
+    projects,
+}: {
+    tasks: Paginator<Task>;
+    filters: Filters;
+    projects: RecentProject[];
+}) {
     const [q, setQ] = useState(filters.q);
     const first = useRef(true);
 
@@ -37,6 +52,31 @@ export default function Index({ tasks, filters }: { tasks: Paginator<Task>; filt
             { preserveState: true, preserveScroll: true, replace: true, only: ['tasks', 'filters'] },
         );
     };
+
+    const setStatus = (task: Task, status: TaskStatus) =>
+        router.patch(
+            `/tasks/${task.id}`,
+            { status },
+            {
+                only: ['tasks'],
+                preserveScroll: true,
+                optimistic: (props) => {
+                    const page = props.tasks as Paginator<Task>;
+                    const completed_at = status === 'done' ? new Date().toISOString() : null;
+                    return {
+                        tasks: {
+                            ...page,
+                            data: page.data.map((row) => (row.id === task.id ? { ...row, status, completed_at } : row)),
+                        },
+                    };
+                },
+                onError: (errors) => toast.error(Object.values(errors)[0]),
+                onHttpException: () => {
+                    toast.error('You can’t change this task.');
+                    return false;
+                },
+            },
+        );
 
     useEffect(() => {
         if (first.current) {
@@ -57,122 +97,138 @@ export default function Index({ tasks, filters }: { tasks: Paginator<Task>; filt
                         ? `Search results for “${filters.q}” (full-text search engine)`
                         : 'Filter, search, and page through tasks.'
                 }
+                actions={
+                    projects.length > 0 && (
+                        <NewTaskInProjectDialog projects={projects}>
+                            <Button>
+                                <Plus /> New task
+                            </Button>
+                        </NewTaskInProjectDialog>
+                    )
+                }
             />
 
             <Explain id="tasks.index" className="grid gap-4">
                 <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex rounded-lg border bg-card p-0.5 text-sm">
-                        {(['assigned', 'created', 'all'] as const).map((scope) => (
-                            <button
-                                key={scope}
-                                type="button"
-                                onClick={() => visit({ scope })}
-                                className={cn(
-                                    'rounded-md px-3 py-1 capitalize',
-                                    filters.scope === scope && 'bg-primary text-primary-foreground',
-                                )}
-                            >
-                                {scope === 'assigned'
-                                    ? 'Assigned to me'
-                                    : scope === 'created'
-                                      ? 'Created by me'
-                                      : 'All'}
-                            </button>
-                        ))}
-                    </div>
-                    <label className="relative min-w-56 flex-1">
+                    <Tabs value={filters.scope} onValueChange={(scope) => visit({ scope: scope as Filters['scope'] })}>
+                        <TabsList>
+                            <TabsTrigger value="assigned">Assigned to me</TabsTrigger>
+                            <TabsTrigger value="created">Created by me</TabsTrigger>
+                            <TabsTrigger value="all">All</TabsTrigger>
+                        </TabsList>
+                    </Tabs>
+                    <div className="relative min-w-56 flex-1">
                         <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                         <Input
                             value={q}
                             onChange={(event) => setQ(event.target.value)}
                             placeholder="Search titles and descriptions…"
+                            aria-label="Search tasks"
                             className="bg-card pl-9"
                         />
-                    </label>
-                    <Select
+                    </div>
+                    <OptionSelect
+                        options={[{ value: '', label: 'Any status' }, ...statusOptions]}
                         value={filters.status ?? ''}
-                        onChange={(event) => visit({ status: (event.target.value || null) as TaskStatus | null })}
-                        className="w-36 bg-card"
-                    >
-                        <option value="">Any status</option>
-                        {statuses.map((s) => (
-                            <option key={s.value} value={s.value}>
-                                {s.label}
-                            </option>
-                        ))}
-                    </Select>
-                    <Select
+                        onValueChange={(status) => visit({ status: (status || null) as TaskStatus | null })}
+                        aria-label="Status"
+                        className="w-40 bg-card"
+                    />
+                    <OptionSelect
+                        options={[{ value: '', label: 'Any priority' }, ...priorityOptions]}
                         value={filters.priority ?? ''}
-                        onChange={(event) => visit({ priority: (event.target.value || null) as Priority | null })}
-                        className="w-36 bg-card"
-                    >
-                        <option value="">Any priority</option>
-                        {priorities.map((p) => (
-                            <option key={p.value} value={p.value}>
-                                {p.label}
-                            </option>
-                        ))}
-                    </Select>
+                        onValueChange={(priority) => visit({ priority: (priority || null) as Priority | null })}
+                        aria-label="Priority"
+                        className="w-40 bg-card"
+                    />
                 </div>
 
                 <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                    <table className="w-full text-sm">
-                        <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                            <tr>
-                                <th className="px-4 py-2 font-medium">Task</th>
-                                <th className="hidden px-4 py-2 font-medium md:table-cell">Project</th>
-                                <th className="px-4 py-2 font-medium">Priority</th>
-                                <th className="hidden px-4 py-2 font-medium sm:table-cell">Due</th>
-                                <th className="px-4 py-2 font-medium">Status</th>
-                                <th className="px-4 py-2" />
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
+                    <Table className="min-w-[760px] table-fixed">
+                        <TableHeader>
+                            <TableRow className="bg-muted/40 hover:bg-muted/40">
+                                <TableHead className="w-11 pl-4" />
+                                <TableHead>Task</TableHead>
+                                <TableHead className="w-44">Project</TableHead>
+                                <TableHead className="w-24">Priority</TableHead>
+                                <TableHead className="w-40">Due</TableHead>
+                                <TableHead className="w-40">Status</TableHead>
+                                <TableHead className="w-14" />
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {tasks.data.length === 0 && (
-                                <tr>
-                                    <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                                <TableRow className="hover:bg-transparent">
+                                    <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
                                         No tasks match these filters.
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             )}
-                            {tasks.data.map((task) => (
-                                <tr key={task.id} className="hover:bg-accent/40">
-                                    <td className="max-w-xs px-4 py-2.5">
-                                        <Link
-                                            href={`/tasks/${task.id}`}
-                                            prefetch
-                                            className="block truncate font-medium hover:underline"
-                                        >
-                                            {task.title}
-                                        </Link>
-                                    </td>
-                                    <td className="hidden px-4 py-2.5 md:table-cell">
-                                        {task.project && (
+                            {tasks.data.map((task) => {
+                                const done = task.status === 'done';
+
+                                return (
+                                    <TableRow key={task.id} className="h-12">
+                                        <TableCell className="pl-4">
+                                            <Checkbox
+                                                checked={done}
+                                                aria-label={done ? `Reopen ${task.title}` : `Complete ${task.title}`}
+                                                onCheckedChange={(checked) =>
+                                                    setStatus(task, checked ? 'done' : 'todo')
+                                                }
+                                                className="rounded-full data-[state=checked]:border-emerald-500 data-[state=checked]:bg-emerald-500"
+                                            />
+                                        </TableCell>
+                                        <TableCell>
                                             <Link
-                                                href={`/projects/${task.project.slug}`}
-                                                className="inline-flex items-center gap-1.5 text-muted-foreground hover:underline"
+                                                href={`/tasks/${task.id}`}
+                                                prefetch
+                                                className={cn(
+                                                    'block truncate font-medium hover:underline',
+                                                    done && 'text-muted-foreground line-through',
+                                                )}
                                             >
-                                                <span
-                                                    className={cn('size-2 rounded-full', colorDot[task.project.color])}
-                                                />
-                                                {task.project.name}
+                                                {task.title}
                                             </Link>
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                        <PriorityLabel priority={task.priority} />
-                                    </td>
-                                    <td className="hidden px-4 py-2.5 sm:table-cell">
-                                        <DueDate due={task.due_on} completed={task.completed_at} />
-                                    </td>
-                                    <td className="px-4 py-2.5">
-                                        <StatusBadge status={task.status} />
-                                    </td>
-                                    <td className="px-4 py-2.5">{task.assignee && <Avatar user={task.assignee} />}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                                        </TableCell>
+                                        <TableCell>
+                                            {task.project && (
+                                                <Link
+                                                    href={`/projects/${task.project.slug}`}
+                                                    prefetch
+                                                    className="flex items-center gap-1.5 text-muted-foreground hover:underline"
+                                                >
+                                                    <span
+                                                        className={cn(
+                                                            'size-2 shrink-0 rounded-full',
+                                                            colorDot[task.project.color],
+                                                        )}
+                                                    />
+                                                    <span className="truncate">{task.project.name}</span>
+                                                </Link>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <PriorityLabel priority={task.priority} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <DueDate due={task.due_on} completed={task.completed_at} />
+                                        </TableCell>
+                                        <TableCell className="px-0">
+                                            <OptionSelect
+                                                variant="ghost"
+                                                options={statusOptions}
+                                                value={task.status}
+                                                aria-label={`Status of ${task.title}`}
+                                                onValueChange={(status) => setStatus(task, status as TaskStatus)}
+                                            />
+                                        </TableCell>
+                                        <TableCell>{task.assignee && <Avatar user={task.assignee} />}</TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
                 </div>
 
                 <Pagination paginator={tasks} only={['tasks', 'filters']} />

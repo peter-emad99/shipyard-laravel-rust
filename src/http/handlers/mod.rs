@@ -17,6 +17,7 @@ pub mod project_members;
 pub mod project_tasks;
 pub mod projects;
 pub mod read_notifications;
+pub mod reports;
 pub mod search;
 pub mod task_attachments;
 pub mod task_comments;

@@ -2,7 +2,9 @@ import { Form, Link } from '@inertiajs/react';
 
 import { Field } from '@/components/Field';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Explain } from '@/learn/Explain';
 
 export default function Login() {
@@ -42,9 +44,10 @@ export default function Login() {
                             />
                         </Field>
                         <div className="flex items-center justify-between text-sm">
-                            <label className="flex items-center gap-2">
-                                <input type="checkbox" name="remember" value="1" /> Remember me
-                            </label>
+                            <div className="flex items-center gap-2">
+                                <Checkbox id="remember" name="remember" value="1" />
+                                <Label htmlFor="remember">Remember me</Label>
+                            </div>
                             <Link
                                 href="/forgot-password"
                                 className="text-muted-foreground underline-offset-4 hover:underline"

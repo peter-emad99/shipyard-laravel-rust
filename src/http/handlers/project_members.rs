@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::http::handlers::projects;
+use crate::listeners;
 use crate::models::{MemberRole, Membership, Project, ProjectPolicy, User};
 use crate::notifications::InboxNotice;
 
@@ -33,6 +34,8 @@ pub async fn store(project: Project, Valid(input): Valid<Invitation>) -> laravel
         .attach((&member, joined!(Membership { role: input.role })))
         .await?;
 
+    listeners::record_project_change(&project, format!("added {} as {}", member.name, input.role.label())).await?;
+
     notification::to(&member)
         .send(InboxNotice::new(
             "You joined a project",
@@ -55,7 +58,11 @@ pub async fn destroy(
 
     laravel::abort_if(member_id == project.owner_id, 422)?;
 
+    let member = User::find_or_fail(member_id).await?;
+
     project.members().detach([member_id]).await?;
+
+    listeners::record_project_change(&project, format!("removed {}", member.name)).await?;
 
     inertia::flash("toast", "Member removed.")?;
 

@@ -20,6 +20,16 @@ pub enum MemberRole {
     Viewer,
 }
 
+impl MemberRole {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Owner => "an owner",
+            Self::Editor => "an editor",
+            Self::Viewer => "a viewer",
+        }
+    }
+}
+
 #[model(hooks, route_key = "slug")]
 pub struct Project {
     pub id: i64,
@@ -65,6 +75,10 @@ impl Project {
 
     pub fn is_archived(&self) -> bool {
         self.archived_at.is_some()
+    }
+
+    pub async fn has_member(&self, user_id: i64) -> laravel::Result<bool> {
+        Ok(self.members().joined().find(user_id).await?.is_some())
     }
 
     pub async fn role_of(&self, user: &User) -> laravel::Result<Option<MemberRole>> {

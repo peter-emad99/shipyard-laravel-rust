@@ -55,6 +55,16 @@ async fn unverified_users_are_sent_to_verify_their_email(app: Application) -> la
 }
 
 #[laravel::test]
+async fn the_comparison_is_public(app: Application) {
+    app.get("/compare").await.assert_inertia().component("Compare/Index");
+}
+
+#[laravel::test]
+async fn the_language_basics_are_public(app: Application) {
+    app.get("/language").await.assert_inertia().component("Language/Index");
+}
+
+#[laravel::test]
 async fn the_learning_hub_is_public(app: Application) {
     app.get("/learn").await.assert_inertia().component("Learn/Index");
 }

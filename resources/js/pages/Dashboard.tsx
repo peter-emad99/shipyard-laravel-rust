@@ -2,6 +2,7 @@ import { Deferred, Link, usePage, usePoll } from '@inertiajs/react';
 import { Activity, AlertTriangle, CheckCircle2, FolderKanban, ListTodo, Radio, Sparkles } from 'lucide-react';
 
 import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
+import { NewProjectDialog } from '@/components/NewProjectDialog';
 import { PageHeader, Panel, Skeleton } from '@/components/PageHeader';
 import { DueDate, PriorityLabel, StatusBadge } from '@/components/TaskBadges';
 import { Explain } from '@/learn/Explain';
@@ -30,14 +31,7 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
             <PageHeader
                 title={`Good to see you, ${auth.user?.name.split(' ')[0]}`}
                 description="Everything assigned to you across your projects."
-                actions={
-                    <Link
-                        href="/projects/create"
-                        className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-                    >
-                        New project
-                    </Link>
-                }
+                actions={<NewProjectDialog />}
             />
 
             <Explain id="dashboard.stats">
@@ -54,8 +48,8 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
                 </div>
             </Explain>
 
-            <div className="grid gap-6 xl:grid-cols-3">
-                <div className="grid content-start gap-6 xl:col-span-2">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+                <div className="grid grid-cols-1 content-start gap-6 xl:col-span-2">
                     <Explain id="dashboard.stats">
                         <Panel
                             title="Up next for you"
@@ -116,7 +110,7 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
                     </Explain>
                 </div>
 
-                <div className="grid content-start gap-6">
+                <div className="grid grid-cols-1 content-start gap-6">
                     <Explain id="dashboard.insights">
                         <Panel
                             title={

@@ -123,7 +123,7 @@ export const topics: Topic[] = [
                 anchor: "declare module '@inertiajs/core'",
                 note: 'Types shared props + flash for every usePage() call.',
             },
-            { path: 'resources/js/layouts/AppLayout.tsx', anchor: 'const { props, flash } = usePage()' },
+            { path: 'resources/js/layouts/AppLayout.tsx', anchor: 'const { auth, unread } = usePage().props' },
         ],
     },
     {
@@ -162,7 +162,7 @@ export const topics: Topic[] = [
         docs: [rust('inertia', 'flash-data'), inertia('data-props/flash-data', 'flash data')],
         refs: [
             { path: 'src/http/handlers/projects.rs', anchor: 'inertia::flash("toast", format!("Project', lines: 3 },
-            { path: 'resources/js/layouts/AppLayout.tsx', anchor: 'function Toaster(' },
+            { path: 'resources/js/layouts/AppLayout.tsx', anchor: 'function FlashToasts(' },
         ],
     },
     {
@@ -313,7 +313,7 @@ export const topics: Topic[] = [
         area: 'Dashboard',
         page: '/dashboard',
         summary:
-            'Three counts run concurrently with `task::try_join!` and the result is cached per user for a minute with `cache::remember`. `Task::open()` and `Task::overdue()` are reusable query conditions defined on the model.',
+            'Four counts run concurrently with `task::try_join!` and the result is cached per user for a minute with `cache::remember`. `Task::open()` and `Task::overdue()` are reusable query conditions defined on the model.',
         laravel: ['cache::remember', 'task::try_join!', 'Query conditions'],
         inertia: ['Regular props'],
         docs: [rust('cache'), rust('tasks'), rust('queries')],
@@ -349,10 +349,10 @@ export const topics: Topic[] = [
         area: 'Dashboard',
         page: '/dashboard',
         summary:
-            'Insights only exist for users with the `dashboard_insights` flag. The prop is deferred in its own group (so it loads in parallel with the feed) and marked `.rescue()`: if it fails, the page shows a fallback instead of an error. `task::map` counts each status concurrently.',
-        laravel: ['Feature flags', 'task::map', 'with_count', 'Conditional props (if in props!)'],
+            'Insights only exist for users with the `dashboard_insights` flag. The prop is deferred in its own group (so it loads in parallel with the feed) and marked `.rescue()`: if it fails, the page shows a fallback instead of an error. One grouped query counts every status.',
+        laravel: ['Feature flags', 'group_by', 'with_count', 'Conditional props (if in props!)'],
         inertia: ['Deferred groups', '<Deferred rescue>'],
-        docs: [rust('feature-flags'), rust('tasks'), rust('inertia', 'deferred-props')],
+        docs: [rust('feature-flags'), rust('queries'), rust('inertia', 'deferred-props')],
         refs: [
             { path: 'src/http/handlers/dashboard.rs', anchor: 'if insights {', lines: 5 },
             { path: 'src/http/handlers/dashboard.rs', anchor: 'async fn insights_for' },
@@ -406,15 +406,25 @@ export const topics: Topic[] = [
     },
     {
         id: 'projects.create',
-        title: 'Creating a project: inputs that fill models',
+        title: 'Creating a project in a dialog',
         area: 'Projects',
-        page: '/projects/create',
+        page: '/projects',
         summary:
-            '`#[laravel::input(fills = Project)]` validates the body and can be spread straight into `create!(Project { owner: &user, ..input })`. A `creating` model hook generates the unique slug, and the owner is attached through the pivot with `joined!(Membership { role })`.',
-        laravel: ['Input fills', 'create! macro', 'Model hooks', 'Pivot (join_row)', 'route_key = "slug"'],
-        inertia: ['<Form>', 'Validation errors'],
-        docs: [rust('models'), rust('model-relationships'), rust('validation')],
+            'The dialog closes as soon as you submit, and the new card is already in the list. `#[laravel::input(fills = Project)]` validates the body and is spread into `create!(Project { owner: &user, ..input })`, a `creating` hook generates the slug, and the owner is attached through the pivot. `Redirect::back()` keeps you on the same page. If the server refuses, Inertia removes the card and the dialog reopens with what you typed.',
+        laravel: ['Input fills', 'create! macro', 'Model hooks', 'Pivot (join_row)', 'Redirect::back'],
+        inertia: ['useForm', 'Optimistic updates', 'Rollback on error'],
+        docs: [
+            rust('models'),
+            rust('validation'),
+            rust('model-relationships'),
+            inertia('the-basics/optimistic-updates', 'optimistic updates'),
+        ],
         refs: [
+            {
+                path: 'resources/js/components/NewProjectDialog.tsx',
+                anchor: 'const submit = (event',
+                note: 'Closes first, reopens on error.',
+            },
             { path: 'src/http/handlers/projects.rs', anchor: 'pub struct NewProject' },
             { path: 'src/http/handlers/projects.rs', anchor: 'pub async fn store(' },
             { path: 'src/models/project.rs', anchor: 'impl Hooks for Project' },
@@ -453,17 +463,16 @@ export const topics: Topic[] = [
     },
     {
         id: 'projects.tasks',
-        title: 'Live task list (real-time)',
+        title: 'Task table: edit in place, live for everyone',
         area: 'Projects',
         summary:
-            '`tasks` is a lazy prop with `.live(on_channel::<TaskChanged>(projects.{id}))` and `.throttle(1s)`. Task model events (`Created`, `Updated`, `Deleted`) run listeners that broadcast `TaskChanged`, so every open browser refreshes the list. Open this project in two windows to try it.',
-        laravel: ['Model events', 'Listeners', 'Broadcast events', 'Private channel auth'],
-        inertia: ['Live props', 'throttle', 'Status filter via router.get + only'],
+            '`tasks` is a lazy prop that is also live on `TaskChanged`, at most once a second. Status, priority, due date and assignee change inside their cells: each one sends a `PATCH` with a single field and updates the row before the server answers. Sorting and filtering happen in the browser, because every task is already here.',
+        laravel: ['Lazy + live props', 'Sometimes<T> PATCH', 'Private channel auth'],
+        inertia: ['Live props', 'throttle', 'Optimistic updates', 'router.replace'],
         docs: [rust('inertia', 'live-props'), rust('events'), rust('broadcasting')],
         refs: [
-            { path: 'src/http/handlers/projects.rs', anchor: 'tasks => inertia::lazy', lines: 16 },
-            { path: 'src/events/mod.rs', anchor: 'pub struct TaskChanged' },
-            { path: 'src/listeners/mod.rs', anchor: 'pub async fn record_task_updated' },
+            { path: 'src/http/handlers/projects.rs', anchor: 'tasks => inertia::lazy', lines: 13 },
+            { path: 'resources/js/components/tasks/TaskTable.tsx', anchor: 'function Row({' },
             { path: 'src/routes/channels.rs', anchor: 'async fn project_member' },
         ],
     },
@@ -472,13 +481,14 @@ export const topics: Topic[] = [
         title: 'Deferred, cached, live stats with a debounced cache bust',
         area: 'Projects',
         summary:
-            'Stats are deferred (the page renders first), cached for 10 minutes, and live. Each task change dispatches `ForgetProjectStats`, a job with `debounce_for = 5s, max_wait = 30s`: a burst of 20 edits clears the cache once. `computed_at` shows when the numbers were really computed.',
-        laravel: ['Debounced jobs', 'cache::remember / forget', 'Deferred + live props'],
-        inertia: ['<Deferred>', 'Live props'],
+            'Stats are deferred and cached for 10 minutes. Each task change dispatches `ForgetProjectStats`, a debounced job: a burst of 20 edits clears the cache once, then it broadcasts `ProjectStatsCleared`. The prop is live on that event and not on `TaskChanged`, which arrives before the cache is cleared and would fetch the old numbers again. Your own edits update the numbers at once.',
+        laravel: ['Debounced jobs', 'cache::remember / forget', 'Deferred + live props', 'Broadcasting from a job'],
+        inertia: ['<Deferred>', 'Live props', 'Optimistic updates'],
         docs: [rust('queues'), rust('cache'), rust('inertia', 'deferred-props')],
         refs: [
             { path: 'src/http/handlers/projects.rs', anchor: 'async fn stats_for' },
             { path: 'src/jobs/forget_project_stats.rs', anchor: 'impl ForgetProjectStats {' },
+            { path: 'resources/js/hooks/useTaskActions.ts', anchor: 'function withTasks(' },
         ],
     },
     {
@@ -486,7 +496,7 @@ export const topics: Topic[] = [
         title: 'Activity loaded when scrolled into view',
         area: 'Projects',
         summary:
-            '`activity` is an `inertia::optional` prop. It is never sent unless asked for. `<WhenVisible data="activity">` requests it when the panel scrolls into view.',
+            '`activity` is an `inertia::optional` prop. It is never sent unless asked for. `<WhenVisible data="activity">` requests it when the panel nears the screen. After that, each task change asks for it in the same response as the tasks. A response that isn’t partial leaves the prop out, and the skeleton would come back, so every form on this page names what it needs with `only`. The card has one height in every state, so the page never moves.',
         laravel: ['inertia::optional', 'morph queries (subject.is)'],
         inertia: ['<WhenVisible>', 'Optional props'],
         docs: [rust('inertia', 'load-when-visible'), inertia('data-props/load-when-visible', 'load when visible')],
@@ -511,10 +521,10 @@ export const topics: Topic[] = [
     },
     {
         id: 'projects.new-task',
-        title: 'New task form → event → queued notification',
+        title: 'New task → event → queued notification',
         area: 'Projects',
         summary:
-            'The form posts with `errorBag="task"`, so its errors never collide with the invite form on the same page. The input authorizes against the project, validates `today_or_after` and `exists`, and uses `invalid!` for a cross-field rule. Assigning someone dispatches `TaskAssigned`; a *queued* listener sends `TaskAssignedNotice` by mail **and** to the custom Inbox channel.',
+            'The dialog, the inline table row and the board columns all post here. The errors use the `task` bag, so they never collide with the invite form. The input authorizes against the project, and `invalid!` adds a rule across fields. A task created outside “To do” goes through the same action as a status change, so adding one to Review starts the review workflow. Assigning someone dispatches `TaskAssigned`; a *queued* listener sends the notice by mail **and** to the Inbox.',
         laravel: [
             'Form error bags',
             'invalid!',
@@ -522,9 +532,10 @@ export const topics: Topic[] = [
             'Notifications (mail + custom channel)',
             'Mailables',
         ],
-        inertia: ['<Form errorBag>', 'resetOnSuccess'],
+        inertia: ['errorBag', 'Optimistic updates'],
         docs: [rust('validation'), rust('notifications'), rust('mail'), rust('events')],
         refs: [
+            { path: 'resources/js/components/tasks/NewTaskDialog.tsx', anchor: 'const submit = (event' },
             { path: 'src/http/handlers/project_tasks.rs', anchor: 'pub struct NewTask' },
             { path: 'src/http/handlers/project_tasks.rs', anchor: 'pub async fn store(' },
             { path: 'src/listeners/mod.rs', anchor: 'pub async fn notify_assignee' },
@@ -575,7 +586,7 @@ export const topics: Topic[] = [
         title: 'Kanban board: feature-gated, optimistic drag and drop',
         area: 'Projects',
         summary:
-            'The route is wrapped in `RequireFeature::new(features::kanban_board).otherwise(..)`. The flag is on for admins and for a 50% `Lottery` of everyone else. Dropping a card sends `PATCH /tasks/{id}` with only `status`; the `optimistic` callback moves the card instantly, and the live prop syncs everyone else.',
+            'The route is wrapped in `RequireFeature::new(features::kanban_board).otherwise(..)`. The flag is on for admins and for a 50% `Lottery` of everyone else. Dropping a card, or using its menu on a keyboard or phone, sends `PATCH /tasks/{id}` with only `status`. The card moves at once and the live prop syncs everyone else.',
         laravel: ['RequireFeature middleware', 'Lottery', 'Sometimes<T> PATCH'],
         inertia: ['Optimistic updates', 'Live props', 'router.patch'],
         docs: [
@@ -586,7 +597,131 @@ export const topics: Topic[] = [
         refs: [
             { path: 'src/routes/web.rs', anchor: '.get("/projects/{project}/board"', lines: 5 },
             { path: 'src/features.rs', anchor: 'pub fn kanban_board' },
-            { path: 'resources/js/pages/Projects/Board.tsx', anchor: 'router.patch(', lines: 12 },
+            { path: 'resources/js/components/tasks/TaskBoard.tsx', anchor: 'const drop = (' },
+            { path: 'resources/js/hooks/useTaskActions.ts', anchor: 'const update = useCallback(' },
+        ],
+    },
+
+    // ─── Events ──────────────────────────────────────────────────────────────
+    {
+        id: 'events.flow',
+        title: 'One change, followed all the way',
+        area: 'Events',
+        summary:
+            '`update!` saves the task and fires `Updated<Task>` with the list of changed columns. One listener turns them into a sentence (“moved “Write copy” to Done”), stores it as an activity, and broadcasts `TaskChanged` on the project and task channels. `to_others` skips the tab that made the change: its own response already carries the new props, so it would only load them twice. A deleted task is announced to its project only, and `TaskDeleted` tells anyone on its page to leave, because reloading a missing task would show a 404.',
+        laravel: ['Model events', 'event.changes', 'to_others', 'Custom Broadcast', 'Private channels'],
+        inertia: ['Live props'],
+        docs: [rust('models', 'events'), rust('events'), rust('broadcasting', 'custom-broadcasts')],
+        refs: [
+            { path: 'src/listeners/mod.rs', anchor: 'pub async fn record_task_updated' },
+            { path: 'src/listeners/mod.rs', anchor: 'async fn describe_task_changes' },
+            { path: 'src/events/mod.rs', anchor: 'impl Broadcast for TaskChanged' },
+            { path: 'src/routes/channels.rs', anchor: 'async fn task_viewer' },
+            { path: 'tests/tasks.rs', anchor: 'async fn a_deleted_task_is_only' },
+        ],
+    },
+    {
+        id: 'events.actor',
+        title: 'Who did it: the request context',
+        area: 'Events',
+        summary:
+            'A model event knows what changed but not who changed it. `remember_actor` puts the user’s ID in the request’s hidden context, and listeners read it back without it being passed through every function. A review runs on a worker, so the workflow sets the reviewer itself.',
+        laravel: ['context::add_hidden', 'Middleware', 'broadcast::fake'],
+        inertia: [],
+        docs: [rust('context', 'hidden-values'), rust('middleware')],
+        refs: [
+            { path: 'src/support/actor.rs', anchor: 'pub fn set(' },
+            { path: 'src/http/middleware/mod.rs', anchor: 'pub async fn remember_actor' },
+            { path: 'tests/tasks.rs', anchor: 'async fn a_change_names_who_made_it' },
+        ],
+    },
+    {
+        id: 'events.client',
+        title: 'Telling you what a teammate did',
+        area: 'Events',
+        page: '/projects',
+        summary:
+            'Live props refresh the data. A small listener on the same channel adds a toast, skipping your own changes. It removes only its own listener: `useEcho` leaves the whole channel on unmount, which would cut off Inertia’s live props too. It runs inside `<WhenMounted>`, because there is no socket on the server.',
+        laravel: ['Broadcast payload'],
+        inertia: ['Echo', '<WhenMounted>'],
+        docs: [rust('broadcasting', 'listening-for-events'), rust('inertia', 'live-props')],
+        refs: [
+            { path: 'resources/js/hooks/useLiveEvent.ts', anchor: 'export function useLiveEvent' },
+            { path: 'resources/js/pages/Projects/Show.tsx', anchor: 'function TeammateToasts(' },
+            { path: 'resources/js/pages/Tasks/Show.tsx', anchor: 'function LeaveWhenDeleted(' },
+        ],
+    },
+
+    // ─── Interface ───────────────────────────────────────────────────────────
+    {
+        id: 'ui.optimistic',
+        title: 'Optimistic updates in one hook',
+        area: 'Interface',
+        summary:
+            'Adding, editing and deleting a task all go through `useTaskActions`. Each passes an `optimistic` callback that returns the changed props. Inertia shows them at once, replays the callbacks while several requests are running, and restores the old props if one fails. New rows are sorted the same way the server sorts, so they don’t jump when the real ones arrive.',
+        laravel: ['Sometimes<T>'],
+        inertia: ['optimistic', 'only', 'preserveUrl', 'onError'],
+        docs: [inertia('the-basics/optimistic-updates', 'optimistic updates')],
+        refs: [
+            { path: 'resources/js/hooks/useTaskActions.ts', anchor: 'const add = useCallback(' },
+            { path: 'resources/js/hooks/useTaskActions.ts', anchor: 'export function sortTasks(' },
+        ],
+    },
+    {
+        id: 'ui.async',
+        title: 'Async visits and fresh prefetches',
+        area: 'Interface',
+        page: '/search',
+        summary:
+            'A normal visit cancels the one before it. That suits search-as-you-type, where only the last answer matters. An `async` visit runs beside the others, which suits uploads, invitations and exports: they finish even when you open another page. Optimistic visits are always async. Links prefetch on hover, and every write clears those prefetched pages, so a task never opens with old data.',
+        laravel: ['Partial reloads'],
+        inertia: ['async', 'only', 'prefetch', 'router.flushAll', 'showProgress'],
+        docs: [inertia('the-basics/manual-visits', 'manual visits'), rust('inertia', 'prefetching')],
+        refs: [
+            { path: 'resources/js/pages/Search/Index.tsx', anchor: 'const run = ()' },
+            { path: 'resources/js/pages/Tasks/Show.tsx', anchor: '// Async, so a long upload', lines: 3 },
+            { path: 'resources/js/app.tsx', anchor: '// Pages prefetched before a change', lines: 6 },
+        ],
+    },
+    {
+        id: 'ui.inline-add',
+        title: 'Adding rows inline, one after another',
+        area: 'Interface',
+        summary:
+            'Enter adds the task and leaves the cursor ready for the next one. The row keeps the status, priority, date and assignee you chose, so similar tasks go quickly. If the server refuses one, its text and the reason come back.',
+        laravel: ['Form error bags'],
+        inertia: ['Optimistic updates', 'errorBag'],
+        docs: [inertia('the-basics/forms', 'forms')],
+        refs: [{ path: 'resources/js/components/tasks/TaskTable.tsx', anchor: 'function InlineNewTask(' }],
+    },
+    {
+        id: 'ui.views',
+        title: 'List and board: one page, two views',
+        area: 'Interface',
+        summary:
+            'Both URLs render the same component with a different `view` prop, so switching keeps your filter, scroll and live connection. Even the switch is optimistic. The status filter doesn’t ask the server at all: `router.replace` only rewrites the URL.',
+        laravel: ['Shared handler', 'RequireFeature'],
+        inertia: ['Optimistic GET visit', 'router.replace', 'preserveState'],
+        docs: [inertia('the-basics/manual-visits', 'manual visits')],
+        refs: [
+            { path: 'src/http/handlers/project_board.rs', anchor: 'pub async fn show(' },
+            { path: 'resources/js/pages/Projects/Show.tsx', anchor: 'const show = (next' },
+            { path: 'resources/js/pages/Projects/Show.tsx', anchor: 'const filter = (next' },
+        ],
+    },
+    {
+        id: 'ui.design-system',
+        title: 'shadcn/ui components',
+        area: 'Interface',
+        summary:
+            'Selects, date pickers, dialogs, menus, tables, switches and toasts come from shadcn/ui, in `components/ui`. Two thin wrappers add what the app needs: `OptionSelect` renders its label on the server and fills a hidden input for `<Form>`, and `DatePicker` turns a calendar into a `YYYY-MM-DD` value.',
+        laravel: [],
+        inertia: ['Works with <Form> and SSR'],
+        docs: [{ label: 'shadcn/ui', href: 'https://ui.shadcn.com/docs/components' }],
+        refs: [
+            { path: 'resources/js/components/OptionSelect.tsx', anchor: 'export function OptionSelect(' },
+            { path: 'resources/js/components/DatePicker.tsx', anchor: 'export function DatePicker(' },
+            { path: 'resources/js/components/ConfirmDialog.tsx', anchor: 'export function ConfirmDialog(' },
         ],
     },
 
@@ -597,7 +732,7 @@ export const topics: Topic[] = [
         area: 'Tasks',
         page: '/tasks',
         summary:
-            'With a search term the handler uses `Task::search(..)` (the model is `#[model(searchable)]`, title weighted ×3); otherwise it builds filters from the query struct. Both paginate 12 per page and `.appends(&filters)` keeps filters in every page link.',
+            "The query struct builds one filtered model query. With a search term, its matching IDs narrow `Task::search(..)` (the model is `#[model(searchable)]`, title weighted ×3), because search engines can't index enum columns; otherwise it runs directly. Both paginate 12 per page and `.appends(&filters)` keeps filters in every page link.",
         laravel: ['Full-text search', 'paginate + appends', 'Optional filters'],
         inertia: ['Pagination links', 'router.get with preserveState'],
         docs: [rust('search'), rust('pagination')],
@@ -608,12 +743,27 @@ export const topics: Topic[] = [
         ],
     },
     {
+        id: 'tasks.create',
+        title: 'Adding a task from My tasks',
+        area: 'Tasks',
+        page: '/tasks',
+        summary:
+            'The dialog lists the active projects where you’re an owner or editor, then posts to that project. The query filters on `role`, a column of the members table, through `.joined()`.',
+        laravel: ['joined()', 'Join-row columns', 'Lazy props'],
+        inertia: ['useForm', 'only'],
+        docs: [rust('model-relationships', 'filtering-by-join-row-columns')],
+        refs: [
+            { path: 'src/http/handlers/tasks.rs', anchor: 'async fn writable_projects' },
+            { path: 'resources/js/components/tasks/NewTaskInProjectDialog.tsx', anchor: 'const submit = (event' },
+        ],
+    },
+    {
         id: 'tasks.edit',
         title: 'Inline editing with PATCH + Sometimes<T>',
         area: 'Tasks',
         summary:
             'Every field in `EditTask` is `Sometimes<T>`: absent means "don\'t touch", `null` means "clear". `update!(task { ..input })` applies only what was sent. `actions::tasks::changed` then reacts: assignment events, starting or cancelling the review workflow, or completing the task.',
-        laravel: ['Sometimes<T>', 'update! macro', 'Actions'],
+        laravel: ['Sometimes<T>', 'update! macro', 'Actions', 'invalid!'],
         inertia: ['useForm', 'isDirty', 'transform', 'recentlySuccessful'],
         docs: [rust('validation'), rust('models'), inertia('the-basics/forms', 'useForm')],
         refs: [
@@ -811,6 +961,134 @@ export const topics: Topic[] = [
         inertia: ['Pagination', 'router.get'],
         docs: [rust('pagination')],
         refs: [{ path: 'src/http/handlers/admin/users.rs', anchor: 'pub async fn index(' }],
+    },
+
+    // ─── Reports ─────────────────────────────────────────────────────────────
+    {
+        id: 'reports.leaderboard',
+        title: 'Leaderboard: joins, group_by, having and rank()',
+        area: 'Reports',
+        page: '/reports',
+        summary:
+            'Tasks join their assignees and group by person. `count(case when ..)` counts completed and open tasks in one pass, `having` keeps people who finished something, and `rank() over` numbers the groups, so ties share a place. `db::raw!` binds `{since}` as a parameter.',
+        laravel: ['join', 'group_by & having', 'db::raw!', 'db::expr', 'Window functions'],
+        inertia: [],
+        docs: [
+            rust('queries', 'joins'),
+            rust('queries', 'ordering-grouping-limit-and-offset'),
+            rust('queries', 'raw-expressions'),
+        ],
+        refs: [
+            { path: 'src/reports.rs', anchor: 'pub async fn leaderboard' },
+            { path: 'tests/reports.rs', anchor: 'async fn the_leaderboard_ranks', note: 'Ties share a position.' },
+        ],
+    },
+    {
+        id: 'reports.throughput',
+        title: 'Throughput: a derived table with a running total',
+        area: 'Reports',
+        page: '/reports',
+        summary:
+            'The inner query counts completed tasks per date. `db::sub` makes it a derived table, and the outer query adds `sum(..) over (order by day)`. Quiet days have no row in SQL, so Rust fills them in.',
+        laravel: ['db::sub', 'col().date()', 'Window functions', 'Custom rows (db::FromRow)'],
+        inertia: ['Deferred props', 'Prop groups'],
+        docs: [rust('queries', 'joins'), rust('queries', 'dates'), rust('queries', 'raw-expressions')],
+        refs: [
+            { path: 'src/reports.rs', anchor: 'pub async fn throughput' },
+            { path: 'src/reports.rs', anchor: 'pub async fn daily_throughput' },
+            { path: 'resources/js/components/Charts.tsx', anchor: 'export function BarChart' },
+        ],
+    },
+    {
+        id: 'reports.cte',
+        title: 'Workload: a recursive CTE in raw SQL',
+        area: 'Reports',
+        page: '/reports',
+        summary:
+            "The query builder has no CTE methods (PHP's has none either), so this is `db::query!`. A recursive CTE generates the days and two more name the steps. Every `{variable}` is bound as a parameter, and `select_as` maps the rows to a struct. The date arithmetic is SQLite-only.",
+        laravel: ['db::query!', 'Recursive CTE', 'db::FromRow'],
+        inertia: ['Deferred props'],
+        docs: [rust('database', 'raw-queries')],
+        refs: [
+            { path: 'src/reports.rs', anchor: 'pub async fn workload' },
+            { path: 'tests/reports.rs', anchor: 'async fn workload_counts_open_tasks' },
+        ],
+    },
+    {
+        id: 'reports.activity',
+        title: 'Latest activity: a union inside a grouped subquery',
+        area: 'Reports',
+        page: '/reports',
+        summary:
+            'An activity belongs to a project directly or through a task. `union_all` collects both kinds, a grouped subquery keeps the newest ID per project, and left joins bring in the activity and its user without dropping projects that have none.',
+        laravel: ['db::union_all', 'db::sub', 'left_join', 'Subqueries in is_in'],
+        inertia: [],
+        docs: [rust('queries', 'unions'), rust('queries', 'joins'), rust('queries', 'subqueries-and-exists')],
+        refs: [{ path: 'src/reports.rs', anchor: 'pub async fn latest_activity' }],
+    },
+    {
+        id: 'reports.attention',
+        title: 'Needs attention: one base query, two branches',
+        area: 'Reports',
+        page: '/reports',
+        summary:
+            'A query is a value, so one base is cloned into an overdue branch and a stale branch, each with a literal `reason` column. `union_all` combines them, and the order and limit apply to the combined rows.',
+        laravel: ['db::union_all', 'Cloned queries', 'Combined conditions'],
+        inertia: [],
+        docs: [rust('queries', 'unions'), rust('queries', 'combining-conditions')],
+        refs: [{ path: 'src/reports.rs', anchor: 'pub async fn needs_attention' }],
+    },
+    {
+        id: 'reports.trend',
+        title: 'Trend: nightly upserted snapshots',
+        area: 'Reports',
+        page: '/reports',
+        summary:
+            '`SnapshotProjects` runs every night. It counts each active project with a grouped left join and upserts on `(project_id, day)`, so a rerun refreshes the row. The chart sums the snapshots per day.',
+        laravel: ['upsert', 'left_join', 'Scheduled jobs', 'Unique indexes'],
+        inertia: [],
+        docs: [rust('queries', 'upserts'), rust('scheduling')],
+        refs: [
+            { path: 'src/jobs/snapshot_projects.rs', anchor: 'impl SnapshotProjects' },
+            { path: 'src/jobs/snapshot_projects.rs', anchor: 'async fn upsert' },
+            { path: 'src/reports.rs', anchor: 'pub async fn trend' },
+            {
+                path: 'database/migrations/2026_12_02_000000_create_project_snapshots_table.rs',
+                anchor: 'pub async fn migrate',
+            },
+        ],
+    },
+    {
+        id: 'reports.subqueries',
+        title: 'Scoping by subquery, and one query instead of several',
+        area: 'Reports',
+        page: '/reports',
+        summary:
+            '`select_column` narrows a model query to one column, so your project IDs run as a subquery instead of a separate round trip. The dashboard counts every status with one `group_by`, and project stats read three counts from one row.',
+        laravel: ['select_column', 'Subqueries in is_in', 'Conditional aggregates', 'Tuple rows'],
+        inertia: [],
+        docs: [rust('models', 'comparing-with-subqueries'), rust('queries', 'subqueries-and-exists')],
+        refs: [
+            { path: 'src/http/handlers/reports.rs', anchor: 'pub async fn index' },
+            { path: 'src/http/handlers/dashboard.rs', anchor: 'async fn insights_for' },
+            { path: 'src/http/handlers/projects.rs', anchor: 'async fn stats_for' },
+        ],
+    },
+    {
+        id: 'reports.transactions',
+        title: 'Transactions and streaming',
+        area: 'Reports',
+        page: '/reports',
+        summary:
+            'Creating a project writes three rows inside `db::transaction`, so a failure leaves none of them. The CSV export reads tasks with `lazy_by_id`, 500 at a time, and still eager-loads each page.',
+        laravel: ['db::transaction', 'lazy_by_id'],
+        inertia: [],
+        docs: [rust('database', 'transactions'), rust('models', 'chunking-and-streaming')],
+        refs: [
+            { path: 'src/http/handlers/projects.rs', anchor: 'pub async fn store' },
+            { path: 'src/jobs/export_project.rs', anchor: 'async fn write_csv' },
+            { path: 'tests/projects.rs', anchor: 'async fn a_failed_membership_rolls' },
+        ],
     },
 
     // ─── Behind the scenes ───────────────────────────────────────────────────
@@ -1074,6 +1352,41 @@ export const featureMatrix: FeatureRow[] = [
     {
         side: 'Laravel',
         category: 'Data',
+        feature: 'Joins, grouping & window functions',
+        how: 'join, left_join, group_by, having, rank() and running totals with db::raw!',
+        topics: ['reports.leaderboard', 'reports.throughput'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Subqueries, derived tables & unions',
+        how: 'select_column in is_in, db::sub, union_all',
+        topics: ['reports.activity', 'reports.attention', 'reports.subqueries'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Raw SQL & CTEs',
+        how: 'db::query! with a recursive CTE',
+        topics: ['reports.cte'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Upserts',
+        how: 'Nightly project snapshots',
+        topics: ['reports.trend'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Transactions & streaming',
+        how: 'db::transaction, lazy_by_id',
+        topics: ['reports.transactions'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
         feature: 'Pagination',
         how: 'paginate + appends, cursor_paginate',
         topics: ['tasks.index', 'inbox.scroll', 'admin.users'],
@@ -1118,8 +1431,8 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Async',
         feature: 'Events & model events',
-        how: 'Created/Updated/Deleted<Task>, TaskAssigned, TaskCompleted',
-        topics: ['projects.tasks', 'tasks.complete'],
+        how: 'Created/Updated/Deleted<Task>, Updated<Project>, TaskAssigned, TaskCompleted',
+        topics: ['events.flow', 'events.actor', 'tasks.complete'],
     },
     {
         side: 'Laravel',
@@ -1160,7 +1473,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Async',
         feature: 'Concurrency helpers',
-        how: 'task::try_join!, task::map',
+        how: 'task::try_join!',
         topics: ['dashboard.stats', 'dashboard.insights'],
     },
     {
@@ -1359,8 +1672,8 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Inertia',
         category: 'Forms',
         feature: 'Optimistic updates',
-        how: 'Board drag & drop, Learning-mode toggle',
-        topics: ['projects.board', 'layout.learning'],
+        how: 'Task table, board, comments, members, new projects, feature flags and the Learning-mode toggle',
+        topics: ['ui.optimistic', 'projects.board', 'layout.learning'],
     },
     {
         side: 'Inertia',
@@ -1394,8 +1707,22 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Inertia',
         category: 'Visits',
         feature: 'Echo integration',
-        how: 'Presence avatars and typing whispers',
-        topics: ['projects.presence', 'tasks.comments'],
+        how: 'Presence avatars, typing whispers and teammate toasts',
+        topics: ['projects.presence', 'tasks.comments', 'events.client'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Visits',
+        feature: 'Client-side visits',
+        how: 'router.replace keeps the status filter in the URL without a request',
+        topics: ['ui.views'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Interface',
+        feature: 'shadcn/ui components',
+        how: 'Selects, calendar, dialogs, tables, menus, switches and toasts',
+        topics: ['ui.design-system'],
     },
     {
         side: 'Inertia',

@@ -11,12 +11,15 @@ use crate::http::handlers::auth::{email_verification, new_password, password_res
 use crate::http::handlers::{
     admin, api_tokens, dashboard, help, mail_previews, notifications, other_sessions, password, preferences, profile,
     project_archives, project_board, project_exports, project_members, project_tasks, projects, read_notifications,
-    search, task_attachments, task_comments, task_completions, task_reviews, tasks, welcome,
+    reports, search, task_attachments, task_comments, task_completions, task_reviews, tasks, welcome,
 };
-use crate::http::middleware::ensure_admin;
+use crate::http::middleware::{ensure_admin, remember_actor};
 
 pub fn verified() -> MiddlewareGroup {
-    MiddlewareGroup::new().with(Authenticate).with(RequireVerifiedEmail)
+    MiddlewareGroup::new()
+        .with(Authenticate)
+        .with(RequireVerifiedEmail)
+        .with(remember_actor)
 }
 
 pub fn routes(route: &mut Router) {
@@ -31,6 +34,12 @@ pub fn routes(route: &mut Router) {
     route
         .inertia("/learn", "Learn/Index")
         .with_head(Head::new().title("Learning hub"));
+    route
+        .inertia("/compare", "Compare/Index")
+        .with_head(Head::new().title("Laravel PHP and Rust"));
+    route
+        .inertia("/language", "Language/Index")
+        .with_head(Head::new().title("Rust basics"));
     route.get("/help", help::show);
     route.permanent_redirect("/docs", "/learn");
 
@@ -105,7 +114,7 @@ fn app_routes(route: &mut Router) {
                 .get("/dashboard", dashboard::show)
                 .with_head(Head::new().title("Dashboard"));
 
-            resource!(projects);
+            resource!(projects::{index, show, store, edit, update, destroy});
             route.post("/projects/{project}/archive", project_archives::store);
             route.delete("/projects/{project}/archive", project_archives::destroy);
             route.post("/projects/{project}/members", project_members::store);
@@ -136,6 +145,10 @@ fn app_routes(route: &mut Router) {
                 .get("/notifications", notifications::index)
                 .with_head(Head::new().title("Inbox"));
             route.post("/notifications/read", read_notifications::store);
+
+            route
+                .get("/reports", reports::index)
+                .with_head(Head::new().title("Reports"));
 
             route
                 .get("/search", search::index)
