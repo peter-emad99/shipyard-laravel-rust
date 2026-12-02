@@ -1,3 +1,4 @@
+use app::actions::export_progress::{self, ExportProgress};
 use app::actions::project_stats;
 use app::events::ProjectStatsRefreshed;
 use app::jobs::{DeliverWebhook, RefreshProjectStats, RemindAssignee, SendDueReminders, WriteExport};
@@ -126,6 +127,7 @@ async fn an_export_writes_one_row_per_task(app: Application) -> laravel::Result<
 
     app.job(WriteExport {
         project_id: project.id,
+        user_id: owner.id,
         path: "exports/launch.csv".into(),
     })
     .await
@@ -135,6 +137,10 @@ async fn an_export_writes_one_row_per_task(app: Application) -> laravel::Result<
     let csv = String::from_utf8_lossy(&csv);
     let lines: Vec<_> = csv.lines().collect();
 
+    assert_eq!(
+        export_progress::get(project.id, owner.id).await?,
+        Some(ExportProgress::Emailing)
+    );
     assert_eq!(lines.len(), 3);
     assert!(lines[1].contains("\"First\"") && lines[1].contains("\"Ada\""));
     assert!(lines[2].contains("\"Second\""));
@@ -152,6 +158,7 @@ async fn an_export_waits_while_another_one_runs(app: Application) -> laravel::Re
 
     app.job(WriteExport {
         project_id: project.id,
+        user_id: owner.id,
         path: "exports/launch.csv".into(),
     })
     .await

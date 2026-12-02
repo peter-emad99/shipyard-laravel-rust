@@ -1,3 +1,4 @@
+use laravel::http::JsonStream;
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::time::civil::Date;
@@ -23,6 +24,22 @@ pub struct NewTask {
     pub due_on: Option<Date>,
     #[validate(exists(User::id))]
     pub assignee_id: Option<i64>,
+}
+
+/// Every task as a JSON download. Rows go from the database to the browser one at a time, so the
+/// list is never in memory as a whole...
+pub async fn index(Authenticated(user): Authenticated<User>, project: Project) -> laravel::Result<Response> {
+    user.authorize(ProjectPolicy::view, &project).await?;
+
+    let tasks = Task::query()
+        .filter(Task::project_id.eq(project.id))
+        .order_by(Task::id)
+        .cursor();
+
+    Ok(JsonStream::try_new(tasks).key("tasks").into_response().with_header(
+        "content-disposition",
+        format!("attachment; filename=\"{}.json\"", project.slug),
+    ))
 }
 
 pub async fn store(

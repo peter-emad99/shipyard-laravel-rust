@@ -5,6 +5,7 @@ use laravel::queue::{IntoMiddleware, Queueable, callback, job};
 use laravel::storage;
 use laravel::stream::TryStreamExt;
 
+use crate::actions::export_progress::{self, ExportProgress};
 use crate::jobs::middleware::without_overlapping;
 use crate::mail::ExportReady;
 use crate::models::{Project, Task, User};
@@ -14,6 +15,7 @@ use crate::notifications::InboxNotice;
 #[derive(Queueable)]
 pub struct WriteExport {
     pub project_id: i64,
+    pub user_id: i64,
     pub path: String,
 }
 
@@ -24,7 +26,9 @@ impl WriteExport {
     }
 
     async fn handle(self) -> laravel::Result<()> {
-        storage::put(&self.path, self.csv().await?).await
+        storage::put(&self.path, self.csv().await?).await?;
+
+        export_progress::put(self.project_id, self.user_id, ExportProgress::Emailing).await
     }
 }
 
@@ -56,19 +60,24 @@ impl EmailExport {
                 format!("We emailed you a CSV of “{}”.", project.name),
                 Some(route!(crate::http::handlers::projects::show, &project)?),
             ))
-            .await
+            .await?;
+
+        export_progress::put(self.project_id, self.user_id, ExportProgress::Done).await
     }
 }
 
 /// Runs when either job has failed for good...
 #[derive(Queueable)]
 pub struct ExportFailed {
+    pub project_id: i64,
     pub user_id: i64,
 }
 
 #[callback]
 impl ExportFailed {
     async fn catch(self, error: &laravel::Error) -> laravel::Result<()> {
+        export_progress::put(self.project_id, self.user_id, ExportProgress::Failed).await?;
+
         let user = User::find_or_fail(self.user_id).await?;
 
         notification::to(&user)
@@ -79,6 +88,12 @@ impl ExportFailed {
 
 impl WriteExport {
     async fn csv(&self) -> laravel::Result<String> {
+        let total = Task::query()
+            .filter(Task::project_id.eq(self.project_id))
+            .count()
+            .await?;
+
+        let mut written = 0;
         let mut tasks = Task::query()
             .filter(Task::project_id.eq(self.project_id))
             .with(Task::assignee)
@@ -99,6 +114,13 @@ impl WriteExport {
                 task.due_on.map(|date| date.to_string()).unwrap_or_default(),
                 task.completed_at.map(|at| at.to_string()).unwrap_or_default(),
             ));
+
+            written += 1;
+
+            if written % 100 == 0 {
+                let percent = written * 100 / total.max(written);
+                export_progress::put(self.project_id, self.user_id, ExportProgress::Writing { percent }).await?;
+            }
         }
 
         Ok(csv)

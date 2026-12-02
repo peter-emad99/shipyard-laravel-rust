@@ -86,8 +86,9 @@ export const scopes: Scope[] = [
             'tasks.edit',
             'projects.edit',
             'profile.api',
+            'projects.streams',
         ],
-        features: ['Resource handlers & sub-resources', 'Error handling', 'JSON API'],
+        features: ['Resource handlers & sub-resources', 'Error handling', 'JSON API', 'Event streams & streamed JSON'],
     },
     {
         id: 'validation',

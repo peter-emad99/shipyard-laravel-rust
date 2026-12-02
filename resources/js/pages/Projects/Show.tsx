@@ -1,22 +1,12 @@
 import { Deferred, Form, Head, router, usePage, useProp, WhenMounted, WhenVisible } from '@inertiajs/react';
-import {
-    Archive,
-    ArchiveRestore,
-    Columns3,
-    Download,
-    List,
-    Pencil,
-    Plus,
-    Search,
-    Trash2,
-    UserMinus,
-} from 'lucide-react';
+import { Archive, ArchiveRestore, Columns3, List, Pencil, Plus, Search, Trash2, UserMinus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
 import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ExportMenu } from '@/components/ExportMenu';
 import { SubmitButton } from '@/components/FormParts';
 import { OptionSelect } from '@/components/OptionSelect';
 import { Panel, Skeleton } from '@/components/PageHeader';
@@ -89,17 +79,7 @@ export default function Show({ view, project, role, can, members, filters, tasks
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Explain id="projects.export" inline>
-                            <Form
-                                action={`${base}/export`}
-                                method="post"
-                                options={{ async: true, only: ['project'], preserveScroll: true }}
-                            >
-                                {({ processing }) => (
-                                    <Button type="submit" variant="outline" size="sm" disabled={processing}>
-                                        <Download /> Export CSV
-                                    </Button>
-                                )}
-                            </Form>
+                            <ExportMenu base={base} />
                         </Explain>
                         {can.update && (
                             <Button asChild variant="outline" size="sm">

@@ -1,3 +1,4 @@
+use app::actions::export_progress::{self, ExportProgress};
 use app::events::ProjectChanged;
 use app::jobs::{EmailExport, WriteExport};
 use app::models::{MemberRole, Membership, Project, Task, TaskStatus, User};
@@ -429,6 +430,43 @@ async fn the_assignee_picker_lists_members_with_their_open_tasks(app: Applicatio
         .assert_json_path("0.open_tasks", 1);
 
     app.get(&url).acting_as(&outsider).await.assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn export_progress_is_streamed_until_it_ends(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+    export_progress::put(project.id, owner.id, ExportProgress::Done).await?;
+
+    app.get(format!("/projects/{}/export", project.slug))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_header("content-type", "text/event-stream")
+        .assert_see("\"state\":\"done\"")
+        .assert_see("</stream>");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn tasks_download_as_streamed_json(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+    create!(Task {
+        project: &project,
+        creator: &owner,
+        title: "Write copy"
+    })
+    .await?;
+
+    app.get(format!("/projects/{}/tasks", project.slug))
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_json_path("tasks.0.title", "Write copy");
 
     Ok(())
 }

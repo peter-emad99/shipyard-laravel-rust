@@ -121,7 +121,9 @@ fn app_routes(route: &mut Router) {
             route.get("/projects/{project}/members", project_members::index);
             route.post("/projects/{project}/members", project_members::store);
             route.delete("/projects/{project}/members/{member}", project_members::destroy);
+            route.get("/projects/{project}/tasks", project_tasks::index);
             route.post("/projects/{project}/tasks", project_tasks::store);
+            route.get("/projects/{project}/export", project_exports::show);
             route
                 .post("/projects/{project}/export", project_exports::store)
                 .middleware(Throttle::per_minute(2).bucket("exports"));

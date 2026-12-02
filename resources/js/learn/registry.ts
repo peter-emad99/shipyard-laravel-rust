@@ -568,7 +568,7 @@ export const topics: Topic[] = [
         summary:
             'Exporting starts a chain: `WriteExport` stores the CSV, and only when it succeeds does `EmailExport` send it and drop an Inbox notice. If either job fails for good, the chain’s `catch` callback tells you. Job middleware wraps `WriteExport` so one project never exports twice at once: the second job goes back to the queue. Webhooks use middleware too, limited to 5 a second per project. The route is throttled to 2 a minute.',
         laravel: ['Job chains', 'Job middleware', 'cache::lock', 'Storage', 'Mail attachments', 'Throttle'],
-        inertia: ['<Form> (button-only)'],
+        inertia: ['Async visits'],
         docs: [rust('queues', 'job-chains'), rust('queues', 'job-middleware'), rust('mail')],
         refs: [
             { path: 'src/http/handlers/project_exports.rs', anchor: 'queue::chain((', lines: 14 },
@@ -576,6 +576,23 @@ export const topics: Topic[] = [
             { path: 'src/jobs/export_project.rs', anchor: 'impl ExportFailed {' },
             { path: 'src/jobs/middleware.rs', anchor: 'pub async fn without_overlapping(' },
             { path: 'src/mail.rs', anchor: 'pub struct ExportReady' },
+        ],
+    },
+    {
+        id: 'projects.streams',
+        title: 'Streamed responses: progress and JSON',
+        area: 'Projects',
+        page: '/projects',
+        summary:
+            'While an export runs, the button shows its progress. The jobs write it to the cache, and `GET /projects/{project}/export` answers with an `EventStream` that stays open and sends each change as a server-sent event. The browser reads it with `EventSource` and closes it at `</stream>`. “Download JSON” is a `JsonStream` over a query `cursor`: rows go from the database to the browser one at a time, so memory stays flat however long the list is.',
+        laravel: ['EventStream::channel', 'JsonStream', 'cursor()', 'cache::put'],
+        inertia: [],
+        docs: [rust('responses', 'event-streams'), rust('responses', 'streamed-json-responses')],
+        refs: [
+            { path: 'src/http/handlers/project_exports.rs', anchor: 'pub async fn show(' },
+            { path: 'src/http/handlers/project_tasks.rs', anchor: 'pub async fn index(' },
+            { path: 'src/actions/export_progress.rs', anchor: 'pub async fn put(' },
+            { path: 'resources/js/components/ExportMenu.tsx', anchor: 'function useExportProgress(' },
         ],
     },
     {
@@ -1381,6 +1398,13 @@ export const featureMatrix: FeatureRow[] = [
         feature: 'JSON API',
         how: '/api/me, /api/tasks (Paginator JSON), POST completion → 201',
         topics: ['profile.api'],
+    },
+    {
+        side: 'Laravel',
+        category: 'HTTP',
+        feature: 'Event streams & streamed JSON',
+        how: 'Export progress as server-sent events; tasks as a JsonStream',
+        topics: ['projects.streams'],
     },
     // Laravel: Validation
     {
