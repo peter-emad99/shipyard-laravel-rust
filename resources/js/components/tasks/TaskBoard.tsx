@@ -1,7 +1,8 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 
+import { PageLink } from '@/components/PageLink';
 import { Avatar } from '@/components/Avatar';
 import { DueDate, PriorityLabel } from '@/components/TaskBadges';
 import { Badge } from '@/components/ui/badge';
@@ -97,14 +98,13 @@ export function TaskBoard({
                                     {task.pending ? (
                                         <span className="flex-1 text-sm leading-snug font-medium">{task.title}</span>
                                     ) : (
-                                        <Link
+                                        <PageLink
                                             href={`/tasks/${task.id}`}
-                                            prefetch
                                             draggable={false}
                                             className="flex-1 text-sm leading-snug font-medium hover:underline"
                                         >
                                             {task.title}
-                                        </Link>
+                                        </PageLink>
                                     )}
                                     <TaskMenu
                                         task={task}

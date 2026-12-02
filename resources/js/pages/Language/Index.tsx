@@ -1,8 +1,8 @@
-import { Link } from '@inertiajs/react';
 import { Check, Code2, Eye, GraduationCap, ShieldCheck, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 
 import { PageHeader } from '@/components/PageHeader';
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { CodeBlock, renderInlineCode } from '@/learn/CodeDrawer';
@@ -43,9 +43,9 @@ export default function LanguageIndex() {
                             </a>
                         </Button>
                         <Button asChild>
-                            <Link href="/learn" prefetch>
+                            <PageLink href="/learn">
                                 <GraduationCap /> Learning hub
-                            </Link>
+                            </PageLink>
                         </Button>
                     </div>
                 }

@@ -19,6 +19,7 @@ import {
 import { type ReactNode, useEffect } from 'react';
 import { toast } from 'sonner';
 
+import { PageLink } from '@/components/PageLink';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
@@ -127,15 +128,14 @@ function Shell({ children }: { children: ReactNode }) {
                                 Recent
                             </p>
                             {recent_projects.map((project) => (
-                                <Link
+                                <PageLink
                                     key={project.slug}
                                     href={`/projects/${project.slug}`}
-                                    prefetch
                                     className="flex items-center gap-2 truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent"
                                 >
                                     <span className={cn('size-2 shrink-0 rounded-full', colorDot[project.color])} />
                                     <span className="truncate">{project.name}</span>
-                                </Link>
+                                </PageLink>
                             ))}
                         </div>
                     )}
@@ -197,9 +197,8 @@ function NavLink({
     const active = url === href || url.startsWith(`${href}/`) || url.startsWith(`${href}?`);
 
     return (
-        <Link
+        <PageLink
             href={href}
-            prefetch
             className={cn(
                 'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-zinc-600 transition hover:bg-accent hover:text-foreground dark:text-zinc-400',
                 active &&
@@ -209,7 +208,7 @@ function NavLink({
             <Icon className="size-4" />
             <span className="flex-1">{children}</span>
             {badge}
-        </Link>
+        </PageLink>
     );
 }
 
@@ -278,14 +277,9 @@ function MobileNav() {
         <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1 lg:hidden">
             <span className="mr-1 font-semibold">⚓</span>
             {links.map(([href, label]) => (
-                <Link
-                    key={href}
-                    href={href}
-                    prefetch
-                    className="shrink-0 rounded-md border bg-card px-2.5 py-1 text-sm"
-                >
+                <PageLink key={href} href={href} className="shrink-0 rounded-md border bg-card px-2.5 py-1 text-sm">
                     {label}
-                </Link>
+                </PageLink>
             ))}
             <Button variant={enabled ? 'secondary' : 'outline'} size="sm" onClick={toggle}>
                 🎓 {enabled ? 'On' : 'Off'}

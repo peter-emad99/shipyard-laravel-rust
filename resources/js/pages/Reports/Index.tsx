@@ -1,9 +1,12 @@
-import { Deferred, Link } from '@inertiajs/react';
+import { Deferred, router, usePrefetch } from '@inertiajs/react';
+import { RefreshCw } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { BarChart, LineChart } from '@/components/Charts';
 import { PageHeader, Panel, Skeleton } from '@/components/PageHeader';
+import { PageLink } from '@/components/PageLink';
 import { PriorityLabel } from '@/components/TaskBadges';
+import { Button } from '@/components/ui/button';
 import { Explain } from '@/learn/Explain';
 import { colorDot, formatDate } from '@/lib/format';
 import type { Priority, ProjectColor } from '@/types';
@@ -42,7 +45,11 @@ export default function Index({
 }: Props) {
     return (
         <>
-            <PageHeader title="Reports" description="How work is moving across your active projects." />
+            <PageHeader
+                title="Reports"
+                description="How work is moving across your active projects."
+                actions={<Refresh />}
+            />
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
                 <Explain id="reports.throughput">
@@ -137,11 +144,11 @@ export default function Index({
                                 <ul className="divide-y">
                                     {attention.map((task) => (
                                         <Row key={task.id}>
-                                            <Link href={`/tasks/${task.id}`} prefetch className="min-w-0 flex-1">
+                                            <PageLink href={`/tasks/${task.id}`} className="min-w-0 flex-1">
                                                 <span className="block truncate text-sm font-medium hover:underline">
                                                     {task.title}
                                                 </span>
-                                            </Link>
+                                            </PageLink>
                                             <PriorityLabel priority={task.priority} />
                                             <span className="w-32 truncate text-right text-xs text-muted-foreground">
                                                 {task.reason === 'overdue'
@@ -166,13 +173,12 @@ export default function Index({
                                     {latest_activity.map((row) => (
                                         <Row key={row.slug}>
                                             <span className={cn('size-2 shrink-0 rounded-full', colorDot[row.color])} />
-                                            <Link
+                                            <PageLink
                                                 href={`/projects/${row.slug}`}
-                                                prefetch
                                                 className="w-40 shrink-0 truncate text-sm font-medium hover:underline"
                                             >
                                                 {row.name}
-                                            </Link>
+                                            </PageLink>
                                             <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
                                                 {row.description
                                                     ? `${row.user ? `${row.user} ` : ''}${row.description}`
@@ -200,6 +206,23 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 /** Same boxes as the charts: legend, plot, axis labels, and the table toggle. */
+/** A prefetched page can be up to 30 seconds old, so it offers the current numbers. */
+function Refresh() {
+    const { isPrefetched, flush } = usePrefetch();
+
+    return (
+        <Button
+            variant="outline"
+            onClick={() => {
+                flush();
+                router.reload();
+            }}
+        >
+            <RefreshCw /> {isPrefetched ? 'Refresh prefetched data' : 'Refresh'}
+        </Button>
+    );
+}
+
 function ChartSkeleton({ legend = false }: { legend?: boolean }) {
     return (
         <div className="grid gap-2">

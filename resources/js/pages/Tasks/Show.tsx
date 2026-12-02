@@ -9,7 +9,8 @@ import { LocalTime } from '@/components/LocalTime';
 import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Field } from '@/components/Field';
-import { Panel } from '@/components/PageHeader';
+import { cacheTag } from '@/components/PageLink';
+import { Panel, Skeleton } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/TaskBadges';
 import { TaskFields } from '@/components/tasks/TaskFields';
 import { Button } from '@/components/ui/button';
@@ -38,8 +39,9 @@ interface Props {
     members: UserSummary[];
     review_pending: boolean;
     me: UserSummary;
-    comments: Comment[];
-    comments_total: number;
+    /** Missing while an instant visit shows the page before the server answers. */
+    comments?: Comment[];
+    comments_total?: number;
     activity?: ActivityEntry[];
 }
 
@@ -55,6 +57,7 @@ export default function Show({ task, can, members, review_pending, me, comments,
             preserveScroll: true,
             preserveState: true,
             only: ['task', 'activity', 'review_pending'],
+            invalidateCacheTags: cacheTag.work,
             optimistic: (props) => ({ task: { ...(props.task as Task), status } }),
         });
 
@@ -82,7 +85,8 @@ export default function Show({ task, can, members, review_pending, me, comments,
                     <StatusBadge status={task.status} />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                    Created by {task.creator?.name} · updated <LocalTime value={task.updated_at} format="date" />
+                    {task.creator ? `Created by ${task.creator.name}` : <Skeleton className="inline-block h-3 w-28" />}{' '}
+                    · updated <LocalTime value={task.updated_at} format="date" />
                 </p>
             </div>
 
@@ -95,8 +99,12 @@ export default function Show({ task, can, members, review_pending, me, comments,
                     </Explain>
 
                     <Explain id="tasks.comments">
-                        <Panel title={`Comments (${comments_total})`}>
-                            <Comments task={task} comments={comments} total={comments_total} me={me} />
+                        <Panel title={comments ? `Comments (${comments_total})` : 'Comments'}>
+                            {comments ? (
+                                <Comments task={task} comments={comments} total={comments_total ?? 0} me={me} />
+                            ) : (
+                                <FeedSkeleton rows={2} />
+                            )}
                         </Panel>
                     </Explain>
 
@@ -194,6 +202,7 @@ function TaskEditor({ task, members, readOnly }: { task: Task; members: UserSumm
         form.patch(`/tasks/${task.id}`, {
             preserveScroll: true,
             only: ['task', 'activity', 'review_pending'],
+            invalidateCacheTags: cacheTag.work,
             onSuccess: () => form.setDefaults(),
         });
     };
@@ -296,6 +305,7 @@ function Comments({ task, comments, total, me }: { task: Task; comments: Comment
                                         preserveScroll: true,
                                         only: ['comments', 'comments_total'],
                                         reset: ['comments'],
+                                        invalidateCacheTags: cacheTag.work,
                                         optimistic: (props) => ({
                                             comments_total: (props.comments_total as number) - 1,
                                             comments: (props.comments as Comment[]).filter(
@@ -340,6 +350,7 @@ function CommentForm({ task, me, onType }: { task: Task; me: UserSummary; onType
             errorBag: 'comment',
             preserveScroll: true,
             only: ['comments', 'comments_total'],
+            invalidateCacheTags: cacheTag.work,
             // Replaces the list with the newest comments, so the draft isn't merged with the real one.
             reset: ['comments'],
             optimistic: (props) => ({

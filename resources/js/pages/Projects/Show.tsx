@@ -1,4 +1,4 @@
-import { Deferred, Form, Link, router, usePage, WhenMounted, WhenVisible } from '@inertiajs/react';
+import { Deferred, Form, router, usePage, WhenMounted, WhenVisible } from '@inertiajs/react';
 import {
     Archive,
     ArchiveRestore,
@@ -19,6 +19,7 @@ import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { OptionSelect } from '@/components/OptionSelect';
 import { Panel, Skeleton } from '@/components/PageHeader';
+import { PageLink } from '@/components/PageLink';
 import { NewTaskDialog } from '@/components/tasks/NewTaskDialog';
 import { statusOptions } from '@/components/tasks/options';
 import { TaskBoard } from '@/components/tasks/TaskBoard';
@@ -99,9 +100,9 @@ export default function Show({ view, project, role, can, members, filters, tasks
                         </Explain>
                         {can.update && (
                             <Button asChild variant="outline" size="sm">
-                                <Link href={`${base}/edit`} prefetch>
+                                <PageLink href={`${base}/edit`}>
                                     <Pencil /> Edit
-                                </Link>
+                                </PageLink>
                             </Button>
                         )}
                         {can.manage && (

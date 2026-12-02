@@ -51,10 +51,11 @@ function isPageNavigation(options: VisitOptions): boolean {
     );
 }
 
-// Pages prefetched before a change would open with the old data.
+// Pages prefetched before a change would open with the old data. A change that names its cache tags
+// clears only those pages; any other one clears everything.
 if (typeof document !== 'undefined') {
     router.on('finish', ({ detail: { visit } }) => {
-        if (visit.method !== 'get') router.flushAll();
+        if (visit.method !== 'get' && visit.invalidateCacheTags.length === 0) router.flushAll();
     });
 }
 

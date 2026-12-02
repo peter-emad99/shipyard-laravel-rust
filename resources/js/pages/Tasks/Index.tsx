@@ -1,4 +1,4 @@
-import { Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -6,9 +6,11 @@ import { toast } from 'sonner';
 import { Avatar } from '@/components/Avatar';
 import { OptionSelect } from '@/components/OptionSelect';
 import { PageHeader } from '@/components/PageHeader';
+import { cacheTag, PageLink } from '@/components/PageLink';
 import { Pagination } from '@/components/Pagination';
 import { DueDate, PriorityLabel } from '@/components/TaskBadges';
 import { NewTaskInProjectDialog } from '@/components/tasks/NewTaskInProjectDialog';
+import { TaskLink } from '@/components/tasks/TaskLink';
 import { priorityOptions, statusOptions } from '@/components/tasks/options';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -59,6 +61,7 @@ export default function Index({
             { status },
             {
                 only: ['tasks'],
+                invalidateCacheTags: cacheTag.work,
                 preserveScroll: true,
                 optimistic: (props) => {
                     const page = props.tasks as Paginator<Task>;
@@ -180,22 +183,22 @@ export default function Index({
                                             />
                                         </TableCell>
                                         <TableCell>
-                                            <Link
-                                                href={`/tasks/${task.id}`}
-                                                prefetch
+                                            <TaskLink
+                                                task={task}
+                                                project={task.project!}
+                                                canEdit
                                                 className={cn(
                                                     'block truncate font-medium hover:underline',
                                                     done && 'text-muted-foreground line-through',
                                                 )}
                                             >
                                                 {task.title}
-                                            </Link>
+                                            </TaskLink>
                                         </TableCell>
                                         <TableCell>
                                             {task.project && (
-                                                <Link
+                                                <PageLink
                                                     href={`/projects/${task.project.slug}`}
-                                                    prefetch
                                                     className="flex items-center gap-1.5 text-muted-foreground hover:underline"
                                                 >
                                                     <span
@@ -205,7 +208,7 @@ export default function Index({
                                                         )}
                                                     />
                                                     <span className="truncate">{task.project.name}</span>
-                                                </Link>
+                                                </PageLink>
                                             )}
                                         </TableCell>
                                         <TableCell>

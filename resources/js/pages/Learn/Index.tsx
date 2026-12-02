@@ -13,6 +13,7 @@ import {
 import { useState } from 'react';
 
 import { PageHeader } from '@/components/PageHeader';
+import { PageLink } from '@/components/PageLink';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty';
@@ -79,14 +80,14 @@ export default function LearnIndex() {
                 actions={
                     <div className="flex flex-wrap gap-2">
                         <Button asChild>
-                            <Link href="/language" prefetch>
+                            <PageLink href="/language">
                                 <Languages /> {language.name} basics
-                            </Link>
+                            </PageLink>
                         </Button>
                         <Button asChild variant="outline">
-                            <Link href="/compare" prefetch>
+                            <PageLink href="/compare">
                                 <ArrowRightLeft /> Compare with Laravel PHP
-                            </Link>
+                            </PageLink>
                         </Button>
                     </div>
                 }

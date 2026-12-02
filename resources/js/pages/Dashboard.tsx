@@ -4,6 +4,7 @@ import { Activity, AlertTriangle, CheckCircle2, FolderKanban, ListTodo, Radio, S
 import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
 import { NewProjectDialog } from '@/components/NewProjectDialog';
 import { PageHeader, Panel, Skeleton } from '@/components/PageHeader';
+import { PageLink } from '@/components/PageLink';
 import { DueDate, PriorityLabel, StatusBadge } from '@/components/TaskBadges';
 import { Explain } from '@/learn/Explain';
 import { colorDot, statusLabel } from '@/lib/format';
@@ -65,9 +66,8 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
                                 <ul className="divide-y">
                                     {due_soon.map((task) => (
                                         <li key={task.id}>
-                                            <Link
+                                            <PageLink
                                                 href={`/tasks/${task.id}`}
-                                                prefetch
                                                 className="flex items-center gap-3 py-2.5 hover:bg-accent/50"
                                             >
                                                 <span
@@ -87,7 +87,7 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
                                                 <PriorityLabel priority={task.priority} />
                                                 <DueDate due={task.due_on} completed={task.completed_at} />
                                                 <StatusBadge status={task.status} />
-                                            </Link>
+                                            </PageLink>
                                         </li>
                                     ))}
                                 </ul>

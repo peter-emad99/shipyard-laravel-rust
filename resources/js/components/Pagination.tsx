@@ -1,5 +1,4 @@
-import { Link } from '@inertiajs/react';
-
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { decodeLabel } from '@/lib/format';
 import type { Paginator } from '@/types';
@@ -17,9 +16,9 @@ export function Pagination({ paginator, only }: { paginator: Paginator<unknown>;
                 {paginator.links.map((link, index) =>
                     link.url ? (
                         <Button key={index} asChild size="sm" variant={link.active ? 'default' : 'outline'}>
-                            <Link href={link.url} only={only} preserveScroll preserveState prefetch>
+                            <PageLink href={link.url} only={only} preserveScroll preserveState>
                                 {decodeLabel(link.label)}
-                            </Link>
+                            </PageLink>
                         </Button>
                     ) : (
                         <Button key={index} size="sm" variant="ghost" disabled>

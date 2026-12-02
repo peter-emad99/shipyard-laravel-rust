@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { useCallback, useMemo } from 'react';
 import { toast } from 'sonner';
 
+import { cacheTag } from '@/components/PageLink';
 import { isOverdue } from '@/lib/format';
 import type { Priority, ProjectStats, Task, TaskStatus, UserSummary } from '@/types';
 
@@ -103,6 +104,7 @@ export function useTaskActions(base: string, members: UserSummary[]) {
             router.post(`${base}/tasks`, taskPayload(input), {
                 errorBag: 'task',
                 only,
+                invalidateCacheTags: cacheTag.work,
                 preserveScroll: true,
                 preserveUrl: true,
                 optimistic: (props) => withTasks(props, (tasks) => [draft, ...tasks]),
@@ -128,6 +130,7 @@ export function useTaskActions(base: string, members: UserSummary[]) {
             // Only the changed fields are sent: `EditTask` fields are `Sometimes<T>`.
             router.patch(`/tasks/${task.id}`, changes, {
                 only,
+                invalidateCacheTags: cacheTag.work,
                 preserveScroll: true,
                 preserveUrl: true,
                 optimistic: (props) =>
@@ -144,6 +147,7 @@ export function useTaskActions(base: string, members: UserSummary[]) {
         (task: Task) => {
             router.delete(`/tasks/${task.id}`, {
                 only,
+                invalidateCacheTags: cacheTag.work,
                 preserveScroll: true,
                 preserveUrl: true,
                 optimistic: (props) => withTasks(props, (tasks) => tasks.filter((row) => row.id !== task.id)),

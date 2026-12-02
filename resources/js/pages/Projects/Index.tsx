@@ -1,9 +1,10 @@
-import { Link, router, useRemember } from '@inertiajs/react';
+import { router, useRemember } from '@inertiajs/react';
 import { Archive, Search } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
 import { NewProjectDialog } from '@/components/NewProjectDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
@@ -45,9 +46,9 @@ export default function Index({ projects, filters }: Props) {
                 actions={
                     <>
                         <Button asChild variant="outline">
-                            <Link href={filters.archived ? '/projects' : '/projects?archived=true'} prefetch>
+                            <PageLink href={filters.archived ? '/projects' : '/projects?archived=true'}>
                                 <Archive /> {filters.archived ? 'Show active' : 'Show archived'}
-                            </Link>
+                            </PageLink>
                         </Button>
                         <NewProjectDialog listed={!filters.archived && !filters.search} />
                     </>
@@ -78,7 +79,7 @@ export default function Index({ projects, filters }: Props) {
                             const progress = total ? Math.round(((total - open) / total) * 100) : 0;
 
                             return (
-                                <Link
+                                <PageLink
                                     key={project.id}
                                     href={project.pending ? '/projects' : `/projects/${project.slug}`}
                                     prefetch={!project.pending}
@@ -106,7 +107,7 @@ export default function Index({ projects, filters }: Props) {
                                             Owned by {project.owner?.name ?? 'you'}
                                         </p>
                                     </div>
-                                </Link>
+                                </PageLink>
                             );
                         })}
                     </div>

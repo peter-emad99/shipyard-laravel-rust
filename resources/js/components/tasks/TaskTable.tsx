@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, ChevronsUpDown, MessageSquare, Plus } from 'lucide-react';
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 
@@ -15,6 +15,7 @@ import type { Priority, Project, Task, TaskStatus, UserSummary } from '@/types';
 import { cn } from 'cn';
 
 import { memberOptions, priorityOptions, statusOptions } from './options';
+import { TaskLink } from './TaskLink';
 import { TaskMenu } from './TaskMenu';
 
 type SortKey = 'title' | 'status' | 'priority' | 'due_on' | 'assignee';
@@ -115,6 +116,7 @@ export function TaskTable({
                     <Row
                         key={task.id}
                         task={task}
+                        project={project}
                         people={people}
                         // `TaskPolicy::update`: viewers may change tasks assigned to them.
                         canEdit={(canEdit || task.assignee_id === me?.id) && !task.pending}
@@ -136,12 +138,14 @@ export function TaskTable({
 
 function Row({
     task,
+    project,
     people,
     canEdit,
     canDelete,
     actions,
 }: {
     task: Task;
+    project: Project;
     people: ReturnType<typeof memberOptions>;
     canEdit: boolean;
     canDelete: boolean;
@@ -165,16 +169,17 @@ function Row({
                     {task.pending ? (
                         <span className="truncate font-medium">{task.title}</span>
                     ) : (
-                        <Link
-                            href={`/tasks/${task.id}`}
-                            prefetch
+                        <TaskLink
+                            task={task}
+                            project={project}
+                            canEdit={canEdit}
                             className={cn(
                                 'truncate font-medium hover:underline',
                                 done && 'text-muted-foreground line-through',
                             )}
                         >
                             {task.title}
-                        </Link>
+                        </TaskLink>
                     )}
                     {(task.comments_count ?? 0) > 0 && (
                         <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
