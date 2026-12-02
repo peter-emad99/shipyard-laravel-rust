@@ -2165,6 +2165,7 @@ name = "laravel-rust"
 version = "0.1.0"
 dependencies = [
  "hex",
+ "hmac",
  "laravel-rust 0.1.4",
  "mimalloc",
  "serde",

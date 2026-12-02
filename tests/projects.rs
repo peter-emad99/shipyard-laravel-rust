@@ -1,5 +1,5 @@
 use app::events::ProjectChanged;
-use app::jobs::ExportProject;
+use app::jobs::{EmailExport, WriteExport};
 use app::models::{MemberRole, Membership, Project, Task, TaskStatus, User};
 use app::notifications::TaskAssignedNotice;
 use laravel::broadcast;
@@ -214,7 +214,7 @@ async fn inviting_requires_an_existing_account(app: Application) -> laravel::Res
 }
 
 #[laravel::test]
-async fn exporting_queues_a_job_on_the_exports_queue(app: Application) -> laravel::Result<()> {
+async fn exporting_chains_two_jobs_on_the_exports_queue(app: Application) -> laravel::Result<()> {
     let queue = queue::fake();
     let owner = User::factory().create().await?;
     let project = project_with(&owner, &[]).await?;
@@ -224,7 +224,8 @@ async fn exporting_queues_a_job_on_the_exports_queue(app: Application) -> larave
         .await
         .assert_redirect();
 
-    queue.assert_pushed_where::<ExportProject>(|job| job.project_id == project.id && job.queue() == "exports");
+    queue.assert_chained::<(WriteExport, EmailExport)>();
+    queue.assert_pushed_where::<WriteExport>(|job| job.project_id == project.id && job.queue() == "exports");
 
     Ok(())
 }

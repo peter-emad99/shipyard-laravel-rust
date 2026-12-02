@@ -563,15 +563,18 @@ export const topics: Topic[] = [
     },
     {
         id: 'projects.export',
-        title: 'CSV export on a queue',
+        title: 'CSV export as a job chain',
         area: 'Projects',
         summary:
-            "Exporting dispatches `ExportProject` to the `exports` queue (3 tries, backoff, timeout). The job takes a cache lock so two exports don't race, writes a CSV with `storage::put`, emails it as an attachment, and drops an Inbox notice. The route is throttled to 2/min.",
-        laravel: ['Queued jobs', 'cache::lock', 'Storage', 'Mail attachments', 'Throttle'],
+            'Exporting starts a chain: `WriteExport` stores the CSV, and only when it succeeds does `EmailExport` send it and drop an Inbox notice. If either job fails for good, the chain’s `catch` callback tells you. Job middleware wraps `WriteExport` so one project never exports twice at once: the second job goes back to the queue. Webhooks use middleware too, limited to 5 a second per project. The route is throttled to 2 a minute.',
+        laravel: ['Job chains', 'Job middleware', 'cache::lock', 'Storage', 'Mail attachments', 'Throttle'],
         inertia: ['<Form> (button-only)'],
-        docs: [rust('queues'), rust('filesystem'), rust('mail')],
+        docs: [rust('queues', 'job-chains'), rust('queues', 'job-middleware'), rust('mail')],
         refs: [
-            { path: 'src/jobs/export_project.rs', anchor: 'impl ExportProject {' },
+            { path: 'src/http/handlers/project_exports.rs', anchor: 'queue::chain((', lines: 14 },
+            { path: 'src/jobs/export_project.rs', anchor: 'impl WriteExport {' },
+            { path: 'src/jobs/export_project.rs', anchor: 'impl ExportFailed {' },
+            { path: 'src/jobs/middleware.rs', anchor: 'pub async fn without_overlapping(' },
             { path: 'src/mail.rs', anchor: 'pub struct ExportReady' },
         ],
     },
@@ -940,13 +943,14 @@ export const topics: Topic[] = [
         title: 'Completing a task fires a signed webhook',
         area: 'Tasks',
         summary:
-            "Completion is a sub-resource (`POST/DELETE /tasks/{task}/completion`). It dispatches `TaskCompleted`; a queued listener enqueues `DeliverWebhook` on the `webhooks` queue with 5 tries and stepped backoff. The job signs the body with the project's encrypted secret and uses the HTTP client with a timeout from a typed config section.",
+            "Completion is a sub-resource (`POST/DELETE /tasks/{task}/completion`). It dispatches `TaskCompleted`; a queued listener enqueues `DeliverWebhook` on the `webhooks` queue with up to 5 errors and stepped backoff. The job signs the body with HMAC-SHA256 and the project's encrypted secret, and uses the HTTP client with a timeout from a typed config section.",
         laravel: ['Events', 'Queued listeners', 'HTTP client', 'Job retries/backoff', 'Config sections'],
         inertia: ['<Link method="post">'],
         docs: [rust('http-client'), rust('queues'), rust('configuration')],
         refs: [
             { path: 'src/http/handlers/task_completions.rs', anchor: 'pub async fn store(' },
             { path: 'src/jobs/deliver_webhook.rs', anchor: 'impl DeliverWebhook {' },
+            { path: 'src/jobs/deliver_webhook.rs', anchor: 'fn sign(' },
             { path: 'src/config/services.rs', anchor: 'pub struct Webhooks' },
         ],
     },
@@ -1206,7 +1210,7 @@ export const topics: Topic[] = [
         docs: [rust('database', 'transactions'), rust('models', 'chunking-and-streaming')],
         refs: [
             { path: 'src/http/handlers/projects.rs', anchor: 'pub async fn store' },
-            { path: 'src/jobs/export_project.rs', anchor: 'async fn write_csv' },
+            { path: 'src/jobs/export_project.rs', anchor: 'async fn csv(' },
             { path: 'tests/projects.rs', anchor: 'async fn a_failed_membership_rolls' },
         ],
     },
@@ -1616,6 +1620,13 @@ export const featureMatrix: FeatureRow[] = [
         feature: 'HTTP client',
         how: 'Signed webhook delivery with timeout',
         topics: ['tasks.complete'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Async',
+        feature: 'Job chains & job middleware',
+        how: 'Export chain with a catch callback; overlap lock and webhook rate limit',
+        topics: ['projects.export', 'tasks.complete'],
     },
     // Laravel: Messaging
     {

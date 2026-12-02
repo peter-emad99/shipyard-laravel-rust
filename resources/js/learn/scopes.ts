@@ -276,6 +276,7 @@ export const scopes: Scope[] = [
             'tasks.review',
             'auth.register',
             'reports.trend',
+            'tasks.complete',
         ],
         features: [
             'Queued jobs',
@@ -284,6 +285,7 @@ export const scopes: Scope[] = [
             'Scheduling',
             'Concurrency helpers',
             'Console commands',
+            'Job chains & job middleware',
         ],
     },
     {

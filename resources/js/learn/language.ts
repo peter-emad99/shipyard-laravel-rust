@@ -470,7 +470,7 @@ async fn show() -> String {
                 ],
                 php: 'Like PHP’s `#[Attribute]`, but they generate code while compiling, with no reflection.',
                 example: `#[job(queue = "exports", tries = 3)]   // how it runs
-impl ExportProject {
+impl EmailExport {
     async fn handle(self) -> laravel::Result<()> { … }
 }`,
                 check: [

@@ -1,13 +1,13 @@
 use app::actions::project_stats;
 use app::events::ProjectStatsRefreshed;
-use app::jobs::{ExportProject, RefreshProjectStats, RemindAssignee, SendDueReminders};
+use app::jobs::{DeliverWebhook, RefreshProjectStats, RemindAssignee, SendDueReminders, WriteExport};
 use app::models::{Project, Task, User};
 use app::notifications::DueSoonNotice;
-use laravel::model::create;
-use laravel::stream::TryStreamExt;
+use laravel::http::client;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::civil::Date;
-use laravel::{broadcast, mail, notification, queue, storage};
+use laravel::{broadcast, cache, notification, queue, storage};
 
 #[laravel::test]
 async fn due_reminders_batch_one_job_per_assignee(app: Application) -> laravel::Result<()> {
@@ -116,8 +116,6 @@ async fn task(
 
 #[laravel::test]
 async fn an_export_writes_one_row_per_task(app: Application) -> laravel::Result<()> {
-    let _mail = mail::fake();
-    let _notifications = notification::fake();
     let _disk = storage::fake("local")?;
     let owner = create!(User::factory() { name: "Ada" }).await?;
     let project = project_for(&owner).await?;
@@ -126,21 +124,72 @@ async fn an_export_writes_one_row_per_task(app: Application) -> laravel::Result<
     task(&project, &owner, "First", Some(&owner), tomorrow).await?;
     task(&project, &owner, "Second", None, tomorrow).await?;
 
-    app.job(ExportProject {
+    app.job(WriteExport {
         project_id: project.id,
-        user_id: owner.id,
+        path: "exports/launch.csv".into(),
     })
     .await
     .assert_succeeded();
 
-    let files: Vec<String> = storage::files("exports")?.try_collect().await?;
-    let csv = storage::get(&files[0]).await?;
-
+    let csv = storage::get("exports/launch.csv").await?;
     let csv = String::from_utf8_lossy(&csv);
     let lines: Vec<_> = csv.lines().collect();
+
     assert_eq!(lines.len(), 3);
     assert!(lines[1].contains("\"First\"") && lines[1].contains("\"Ada\""));
     assert!(lines[2].contains("\"Second\""));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_export_waits_while_another_one_runs(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let owner = User::factory().create().await?;
+    let project = project_for(&owner).await?;
+    let lock = cache::lock(&format!("exports:{}", project.id), 1.minutes())?;
+    assert!(lock.acquire().await?);
+
+    app.job(WriteExport {
+        project_id: project.id,
+        path: "exports/launch.csv".into(),
+    })
+    .await
+    .assert_released();
+
+    assert!(!storage::exists("exports/launch.csv").await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn webhooks_are_signed_and_limited_to_five_a_second(app: Application) -> laravel::Result<()> {
+    let http = client::fake();
+    let owner = User::factory().create().await?;
+    let mut project = project_for(&owner).await?;
+    update!(project {
+        webhook_url: "https://example.com/hook",
+        webhook_secret: "a-long-enough-secret".to_string()
+    })
+    .await?;
+
+    let webhook = || DeliverWebhook {
+        project_id: project.id,
+        event: "task.completed".into(),
+        payload: json!({ "task": 1 }),
+    };
+
+    for _ in 0..5 {
+        app.job(webhook()).await.assert_succeeded();
+    }
+    // A worker puts a job that stopped with `TooManyAttempts` back on the queue...
+    app.job(webhook()).await.assert_failed();
+
+    http.assert_sent(|request| {
+        request
+            .header("x-shipyard-signature")
+            .is_some_and(|signature| signature.starts_with("sha256=") && signature.len() == 71)
+    });
 
     Ok(())
 }
