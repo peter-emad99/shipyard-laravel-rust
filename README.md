@@ -23,17 +23,68 @@ Compose starts four containers from one image, sharing a SQLite database in a vo
 
 To see real-time updates, open the same project in a normal window and a private window, logged in as different users. Run console commands with `docker compose exec app laravel-rust <command>` (for example `tasks:overdue`). Sent mail is written to the log: `docker compose logs -f queue`. Start over with a fresh database: `docker compose down -v`.
 
-## Running it locally
+## Installing and running it locally
+
+Use this when you want to change the code and see it reload.
+
+### 1. Prerequisites
+
+- **Rust 1.99 or newer.** Install it with [rustup](https://rustup.rs): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`. If you already have Rust, run `rustup update`.
+- **Node.js 22.18+ or 24.11+**, with npm. Get it from [nodejs.org](https://nodejs.org) or a version manager such as `nvm`.
+- Nothing else. The database is a SQLite file, and the WebSocket server (Reverb) is built into the app.
+
+### 2. Install
 
 ```sh
-cargo run -- migrate:fresh --seed   # schema + demo workspace
-npm install && npm run build        # or let `npm run dev` serve assets with Vite
-npm run dev                         # server, queue worker, Reverb, scheduler, Vite
+git clone https://github.com/peter-emad99/shipyard-laravel-rust.git
+cd shipyard-laravel-rust
+
+cp .env.example .env                 # local settings
+npm install                          # frontend dependencies
+cargo run -- key:generate            # first run compiles the app (a few minutes), then writes APP_KEY to .env
+cargo run -- migrate:fresh --seed    # create the database and load the demo workspace
 ```
 
-Open http://localhost:8000 and log in as `test@example.com` / `password` (admin). `abigail@example.com` and `james@example.com` use the same password, so you can open a project in two browsers and watch changes arrive live.
+### 3. Run
 
-Other useful commands: `cargo test`, `cargo run -- tasks:overdue`, `cargo run -- users:promote`, `cargo run -- api-tokens:issue`, `cargo run -- schedule:list`. In debug mode, mail previews are at `/mail-preview/welcome`.
+```sh
+npm run dev
+```
+
+That one command starts five processes and restarts the Rust ones when you edit `src/`:
+
+| Process    | What it is                               |
+|------------|------------------------------------------|
+| `server`   | the app at http://localhost:8000         |
+| `queue`    | the queue worker (emails, exports, webhooks) |
+| `reverb`   | the WebSocket server on port 8080        |
+| `schedule` | the scheduler (runs scheduled tasks every minute) |
+| `vite`     | frontend hot reload                      |
+
+Open http://localhost:8000 and log in as `test@example.com` / `password` (admin). `abigail@example.com` and `james@example.com` use the same password.
+
+### 4. Try it
+
+- **Learning mode:** switch it on at the bottom of the sidebar. Each part of the UI gets a 🎓 badge; click one to see the features it uses and its real source. `/learn` has the full feature table.
+- **Real time:** open the same project in a normal window and a private window, logged in as different users, then add or complete tasks.
+- **Emails:** they're written to the `queue` output. In debug mode you can also preview them at `/mail-preview/welcome`.
+
+### Useful commands
+
+```sh
+cargo test                          # feature tests
+cargo run -- list                   # every console command
+cargo run -- tasks:overdue          # app commands: also users:promote, api-tokens:issue
+cargo run -- schedule:list          # scheduled tasks
+cargo run -- migrate:fresh --seed   # reset the demo data
+npm run types:check && npm run check
+```
+
+### Troubleshooting
+
+- **"Address already in use" on 8000 or 8080:** the Docker setup is still running. Stop it with `docker compose down`.
+- **Nothing updates live:** use `localhost` (not `127.0.0.1`) in every window, and check that the `reverb` process is running in the `npm run dev` output.
+- **`rustc` too old:** run `rustup update`. The app needs Rust 1.99 or newer.
 
 ---
 
