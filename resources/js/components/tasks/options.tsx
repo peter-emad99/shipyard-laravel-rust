@@ -27,11 +27,11 @@ export const priorityOptions: Option[] = priorities.map((priority) => ({
     icon: dot(priorityDot[priority.value]),
 }));
 
-export const memberOptions = (members: UserSummary[]): Option[] => [
+export const memberOptions = (members: (UserSummary & { open_tasks?: number })[]): Option[] => [
     { value: '', label: 'Unassigned' },
     ...members.map((member) => ({
         value: String(member.id),
-        label: member.name,
+        label: member.open_tasks === undefined ? member.name : `${member.name} · ${member.open_tasks} open`,
         icon: <Avatar user={member} className="size-5" />,
     })),
 ];

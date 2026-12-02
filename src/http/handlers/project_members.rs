@@ -3,10 +3,11 @@ use laravel::model::joined;
 use laravel::notification;
 use laravel::prelude::*;
 use laravel::validation::invalid;
+use serde::Serialize;
 
 use crate::http::handlers::projects;
 use crate::listeners;
-use crate::models::{MemberRole, Membership, Project, ProjectPolicy, User};
+use crate::models::{MemberRole, Membership, Project, ProjectPolicy, User, UserSummary};
 use crate::notifications::InboxNotice;
 
 #[laravel::input]
@@ -16,6 +17,39 @@ pub struct Invitation {
     #[validate(required, email, exists(User::email).message("Nobody with that email has signed up yet."))]
     pub email: String,
     pub role: MemberRole,
+}
+
+#[derive(Serialize)]
+pub struct Assignable {
+    #[serde(flatten)]
+    user: UserSummary,
+    open_tasks: u64,
+}
+
+/// JSON for the assignee picker, which asks for it with `useHttp` when you choose a project...
+pub async fn index(
+    Authenticated(user): Authenticated<User>,
+    project: Project,
+) -> laravel::Result<Json<Vec<Assignable>>> {
+    user.authorize(ProjectPolicy::view, &project).await?;
+
+    let members = project
+        .members()
+        .query()
+        .with_count(User::open_tasks)
+        .order_by(User::name)
+        .get()
+        .await?;
+
+    Ok(Json(
+        members
+            .iter()
+            .map(|member| Assignable {
+                user: member.summary(),
+                open_tasks: member.open_tasks.count(),
+            })
+            .collect(),
+    ))
 }
 
 pub async fn store(project: Project, Valid(input): Valid<Invitation>) -> laravel::Result<Redirect> {

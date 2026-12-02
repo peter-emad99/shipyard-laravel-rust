@@ -390,3 +390,44 @@ async fn membership_changes_are_broadcast_and_recorded(app: Application) -> lara
 
     Ok(())
 }
+
+#[laravel::test]
+async fn the_assignee_picker_lists_members_with_their_open_tasks(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let outsider = User::factory().create().await?;
+    let project = create!(Project {
+        owner: &owner,
+        name: "Launch",
+        color: "rose"
+    })
+    .await?;
+    project
+        .members()
+        .attach((
+            &owner,
+            joined!(Membership {
+                role: MemberRole::Owner
+            }),
+        ))
+        .await?;
+    create!(Task {
+        project: &project,
+        creator: &owner,
+        title: "Open",
+        assignee_id: Some(owner.id)
+    })
+    .await?;
+
+    let url = format!("/projects/{}/members", project.slug);
+
+    app.get(&url)
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_json_path("0.name", &owner.name)
+        .assert_json_path("0.open_tasks", 1);
+
+    app.get(&url).acting_as(&outsider).await.assert_not_found();
+
+    Ok(())
+}

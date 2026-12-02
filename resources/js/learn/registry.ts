@@ -729,13 +729,37 @@ export const topics: Topic[] = [
         ],
     },
     {
+        id: 'ui.http',
+        title: 'Plain JSON, client flash and lost connections',
+        area: 'Interface',
+        page: '/tasks',
+        summary:
+            'Not every request is a page visit. The New task dialog asks for a project’s members with `useHttp`, which has the same state as `useForm` but returns plain JSON and leaves the page alone. `router.flash` shows a toast from the browser through the same path as a server flash. `router.on("networkError")` catches a lost connection once for the whole app; the comment form also uses `onNetworkError` to give your text back.',
+        laravel: ['Json<T>', 'with_count on a filtered relationship', '#[serde(flatten)]'],
+        inertia: ['useHttp', 'router.flash', 'networkError', 'onNetworkError'],
+        docs: [
+            inertia('the-basics/http-requests', 'HTTP requests'),
+            inertia('data-props/flash-data', 'flash data'),
+            rust('responses', 'strings-and-json'),
+        ],
+        refs: [
+            { path: 'src/http/handlers/project_members.rs', anchor: 'pub async fn index(' },
+            {
+                path: 'resources/js/components/tasks/NewTaskInProjectDialog.tsx',
+                anchor: 'const people = useHttp',
+                lines: 9,
+            },
+            { path: 'resources/js/app.tsx', anchor: "router.on('networkError'", lines: 4 },
+        ],
+    },
+    {
         id: 'ui.views',
         title: 'List and board: one page, two views',
         area: 'Interface',
         summary:
-            'Both URLs render the same component with a different `view` prop, so switching keeps your filter, scroll and live connection. Even the switch is optimistic. The status filter doesn’t ask the server at all: `router.replace` only rewrites the URL.',
+            'Both URLs render the same component with a different `view` prop, so switching keeps your filter, scroll and live connection. Even the switch is optimistic. The status filter doesn’t ask the server at all: `router.push` adds a history entry with a changed `filters` prop, so Back returns to the filter before it.',
         laravel: ['Shared handler', 'RequireFeature'],
-        inertia: ['Optimistic GET visit', 'router.replace', 'preserveState'],
+        inertia: ['Optimistic GET visit', 'router.push', 'preserveState'],
         docs: [inertia('the-basics/manual-visits', 'manual visits')],
         refs: [
             { path: 'src/http/handlers/project_board.rs', anchor: 'pub async fn show(' },
@@ -1733,6 +1757,13 @@ export const featureMatrix: FeatureRow[] = [
     {
         side: 'Inertia',
         category: 'Visits',
+        feature: 'useHttp & network errors',
+        how: 'Assignee picker JSON; one offline message for the app',
+        topics: ['ui.http'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Visits',
         feature: 'useRemember',
         how: 'Search inputs survive back/forward',
         topics: ['projects.index', 'search.index'],
@@ -1762,7 +1793,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Inertia',
         category: 'Visits',
         feature: 'Client-side visits',
-        how: 'router.replace keeps the status filter in the URL; appendToProp / replaceProp add broadcast comments',
+        how: 'router.push gives the status filter its own history entry; appendToProp / replaceProp add broadcast comments',
         topics: ['ui.views', 'tasks.comments'],
     },
     {

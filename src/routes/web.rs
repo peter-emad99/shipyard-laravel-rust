@@ -117,6 +117,7 @@ fn app_routes(route: &mut Router) {
             resource!(projects::{index, show, store, edit, update, destroy});
             route.post("/projects/{project}/archive", project_archives::store);
             route.delete("/projects/{project}/archive", project_archives::destroy);
+            route.get("/projects/{project}/members", project_members::index);
             route.post("/projects/{project}/members", project_members::store);
             route.delete("/projects/{project}/members/{member}", project_members::destroy);
             route.post("/projects/{project}/tasks", project_tasks::store);

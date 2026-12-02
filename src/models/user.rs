@@ -52,6 +52,8 @@ pub struct User {
     pub projects: BelongsToMany<Project, Membership>,
     #[has_many(foreign_key = "assignee_id")]
     pub assigned_tasks: HasMany<Task>,
+    #[has_many(foreign_key = "assignee_id", filter = Task::completed_at.is_null())]
+    pub open_tasks: HasMany<Task>,
 }
 
 impl User {

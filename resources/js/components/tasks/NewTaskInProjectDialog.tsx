@@ -1,9 +1,9 @@
-import { useForm, usePage } from '@inertiajs/react';
-import { type FormEvent, useState } from 'react';
-import { toast } from 'sonner';
+import { router, useForm, useHttp, usePage } from '@inertiajs/react';
+import { type FormEvent, useEffect, useEffectEvent, useState } from 'react';
 
 import { Field } from '@/components/Field';
 import { OptionSelect } from '@/components/OptionSelect';
+import { cacheTag } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -16,11 +16,15 @@ import {
 } from '@/components/ui/dialog';
 import { emptyTask, taskPayload } from '@/hooks/useTaskActions';
 import { colorDot } from '@/lib/format';
-import type { RecentProject } from '@/types';
+import type { RecentProject, UserSummary } from '@/types';
 
 import { TaskFields } from './TaskFields';
 
-/** Adds a task from outside its project. You can leave it unassigned or take it yourself. */
+interface Assignable extends UserSummary {
+    open_tasks: number;
+}
+
+/** Adds a task from outside its project. The people you can assign depend on the project you choose. */
 export function NewTaskInProjectDialog({
     projects,
     children,
@@ -33,6 +37,24 @@ export function NewTaskInProjectDialog({
     const [slug, setSlug] = useState(projects[0].slug);
     const form = useForm({ ...emptyTask, assignee_id: me ? String(me.id) : '' });
 
+    // Plain JSON, so choosing a project doesn't touch the page underneath.
+    const people = useHttp<Record<string, never>, Assignable[]>({});
+    const load = useEffectEvent((project: string) => {
+        people.cancel();
+        void people.get(`/projects/${project}/members`).catch(() => {});
+    });
+
+    useEffect(() => {
+        if (open) load(slug);
+    }, [open, slug]);
+
+    const chooseProject = (next: string) => {
+        setSlug(next);
+        form.setData('assignee_id', me ? String(me.id) : '');
+    };
+
+    const members = people.processing ? (me ? [me] : []) : (people.response ?? []);
+
     const submit = (event: FormEvent) => {
         event.preventDefault();
         const title = form.data.title;
@@ -40,11 +62,12 @@ export function NewTaskInProjectDialog({
         form.post(`/projects/${slug}/tasks`, {
             errorBag: 'task',
             only: ['tasks'],
+            invalidateCacheTags: cacheTag.work,
             preserveScroll: true,
             onSuccess: () => {
                 setOpen(false);
                 form.reset();
-                toast.success(`Added “${title}”.`);
+                router.flash('toast', `Added “${title}”.`);
             },
         });
     };
@@ -66,13 +89,13 @@ export function NewTaskInProjectDialog({
                                 icon: <span className={`size-2 rounded-full ${colorDot[project.color]}`} />,
                             }))}
                             value={slug}
-                            onValueChange={setSlug}
+                            onValueChange={chooseProject}
                         />
                     </Field>
                     <TaskFields
                         data={form.data}
                         errors={form.errors}
-                        members={me ? [me] : []}
+                        members={members}
                         onChange={(changes) => form.setData((current) => ({ ...current, ...changes }))}
                         disablePast
                         autoFocus

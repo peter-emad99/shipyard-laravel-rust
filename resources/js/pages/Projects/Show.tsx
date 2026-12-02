@@ -146,7 +146,7 @@ export default function Show({ view, project, role, can, members, filters, tasks
                 project={project}
                 members={members}
                 tasks={tasks}
-                initialStatus={filters.status}
+                filters={filters}
                 canEdit={can.update && !archived}
                 canManage={can.manage}
             />
@@ -310,7 +310,7 @@ function Tasks({
     project,
     members,
     tasks,
-    initialStatus,
+    filters,
     canEdit,
     canManage,
 }: {
@@ -318,7 +318,7 @@ function Tasks({
     project: Project;
     members: Props['members'];
     tasks: Task[];
-    initialStatus: TaskStatus | null;
+    filters: Props['filters'];
     canEdit: boolean;
     canManage: boolean;
 }) {
@@ -326,7 +326,7 @@ function Tasks({
     const base = `/projects/${project.slug}`;
     const people = useMemo(() => members.map((member) => member.user), [members]);
     const actions = useTaskActions(base, people);
-    const [status, setStatus] = useState(initialStatus);
+    const status = filters.status;
     const [search, setSearch] = useState('');
 
     const visible = useMemo(() => {
@@ -347,12 +347,13 @@ function Tasks({
             optimistic: () => ({ view: next }),
         });
 
-    // Every task is already here, so filtering only rewrites the URL to keep the link shareable.
+    // Every task is already here, so filtering needs no request. `push` adds a history entry, and
+    // Back restores the page props that went with it.
     const filter = (next: string) => {
         const value = (next || null) as TaskStatus | null;
-        setStatus(value);
-        router.replace({
+        router.push({
             url: value ? `${base}?status=${value}` : base,
+            props: (props) => ({ ...props, filters: { status: value } }),
             preserveState: true,
             preserveScroll: true,
         });

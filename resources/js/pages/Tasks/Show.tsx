@@ -344,6 +344,8 @@ function CommentForm({ task, me, onType }: { task: Task; me: UserSummary; onType
         const body = form.data.body.trim();
         if (!body) return;
 
+        // Put the text back if the comment isn't saved, unless there's a new one started.
+        const restore = () => form.setData((current) => ({ body: current.body || body }));
         const draft: Comment = { id: -Date.now(), body, user: me, when: 'just now' };
 
         form.post(`/tasks/${task.id}/comments`, {
@@ -357,8 +359,8 @@ function CommentForm({ task, me, onType }: { task: Task; me: UserSummary; onType
                 comments: [...(props.comments as Comment[]), draft],
                 comments_total: (props.comments_total as number) + 1,
             }),
-            // Put the text back if the server refuses the comment, unless there's a new one started.
-            onError: () => form.setData((current) => ({ body: current.body || body })),
+            onError: restore,
+            onNetworkError: restore,
         });
         form.setData('body', '');
     };

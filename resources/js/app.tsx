@@ -2,6 +2,7 @@ import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { echo } from '@inertiajs/react/echo';
 import { configureEcho } from '@laravel/echo-react';
+import { toast } from 'sonner';
 
 import AppLayout from './layouts/AppLayout';
 import GuestLayout from './layouts/GuestLayout';
@@ -56,6 +57,14 @@ function isPageNavigation(options: VisitOptions): boolean {
 if (typeof document !== 'undefined') {
     router.on('finish', ({ detail: { visit } }) => {
         if (visit.method !== 'get' && visit.invalidateCacheTags.length === 0) router.flushAll();
+    });
+}
+
+// Without a listener, Inertia throws when the server can't be reached. Returning false handles it here.
+if (typeof document !== 'undefined') {
+    router.on('networkError', () => {
+        toast.error('Can’t reach the server. Check your connection and try again.', { id: 'offline' });
+        return false;
     });
 }
 

@@ -20,7 +20,7 @@ export function TaskFields({
 }: {
     data: NewTask;
     errors: Partial<Record<keyof NewTask, string>>;
-    members: UserSummary[];
+    members: (UserSummary & { open_tasks?: number })[];
     onChange: (changes: Partial<NewTask>) => void;
     disabled?: boolean;
     disablePast?: boolean;
