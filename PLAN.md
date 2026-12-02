@@ -26,16 +26,17 @@ Each step is built, tested, added to the Learning hub, then committed and pushed
 10. [x] **Responses**: export progress as an event stream, streamed JSON export
 11. [x] **Models**: `first_or_create`, `+=` counters, `replicate` (duplicate a task), row locks
 12. [x] **Cache, services, tracing**: `cache::flexible`, background tasks, a swappable service, custom spans
-13. [ ] **Final check**: compare every docs heading with the code, update the feature matrix, remove false claims
+13. [x] **Final check**: compare every docs heading with the code, update the feature matrix, remove false claims
 
 ## Left out
 
 - Precognition: laravel-rust 0.1.4 has no server support
 - Social login, SMS, Slack, Redis, S3, semantic search: need outside accounts or servers
 - Domain routes and processes: no natural use here
+- From the final comparison of every docs heading with the code, also unused because nothing here needs them: `context::once`, read/write connections, has-one-through and many-to-many polymorphic relationships, `update_or_create`, optional route parameters, encrypted-key rotation, inline mail images, HTTP client pools and streaming, custom drivers and transports, packages, and OpenTelemetry export
 
 ## Then: the Go port
 
 1. [ ] Install Go 1.27 (1.26.5 is installed). Laravel for Go is in beta.
-2. [x] Reuse the React pages; port the backend one area at a time with its tests
-3. [x] Replace `resources/js/learn/language.ts`, lessons, and code references with Go ones
+2. [ ] Reuse the React pages; port the backend one area at a time with its tests
+3. [ ] Replace `resources/js/learn/language.ts`, lessons, and code references with Go ones

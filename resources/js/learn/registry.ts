@@ -1439,7 +1439,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'HTTP',
         feature: 'Resource handlers & sub-resources',
-        how: 'projects, tasks, plus archive/completion/review/export sub-resources',
+        how: 'projects, tasks, plus archive/completion/review/copy/like/export sub-resources',
         topics: ['projects.archive', 'tasks.complete'],
     },
     {
@@ -1517,7 +1517,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Validation',
         feature: 'Error bags',
-        how: 'task/invite/comment/review/attachment/profile/password/sessions/delete',
+        how: 'task/invite/comment/checklist/review/attachment/profile/password/sessions/delete',
         topics: ['projects.new-task', 'profile.update'],
     },
     {
@@ -1624,7 +1624,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Data',
         feature: 'Transactions & streaming',
-        how: 'db::transaction, lazy_by_id',
+        how: 'db::transaction, transaction_with_attempts, lazy_by_id, cursor',
         topics: ['reports.transactions'],
     },
     {
@@ -1723,7 +1723,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Async',
         feature: 'Concurrency helpers',
-        how: 'task::try_join!',
+        how: 'task::try_join! for queries and workflow steps',
         topics: ['dashboard.stats', 'dashboard.insights'],
     },
     {
@@ -1915,7 +1915,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Inertia',
         category: 'Data',
         feature: 'Live props (real-time)',
-        how: 'Unread badge, project tasks/stats, board, task details',
+        how: 'Unread badge, project tasks, board, task details; project stats arrive inside the broadcast',
         topics: ['layout.unread', 'projects.tasks'],
     },
     {
@@ -1950,7 +1950,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Inertia',
         category: 'Forms',
         feature: 'Optimistic updates',
-        how: 'Task table, board, comments, members, new projects, feature flags and the Learning-mode toggle',
+        how: 'Task table, board, comments, likes, checklist, members, new projects, feature flags and the Learning-mode toggle',
         topics: ['ui.optimistic', 'projects.board', 'layout.learning'],
     },
     {

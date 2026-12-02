@@ -1,6 +1,6 @@
 # Shipyard: a guided tour of Laravel for Rust + Inertia
 
-Shipyard is a real-time team task tracker that uses nearly every feature of Laravel for Rust and Inertia v3. Turn on **Learning mode** in the sidebar to see which framework features each part of the UI uses, read the real source code, and jump to the file and line. `/learn` has the full feature matrix.
+Shipyard is a real-time team task tracker that uses most features of Laravel for Rust and Inertia v3. Turn on **Learning mode** in the sidebar to see which framework features each part of the UI uses, read the real source code, and jump to the file and line. `/learn` lists the features and where they are used. `PLAN.md` lists what was left out.
 
 ## Try it with Docker (no Rust or Node needed)
 

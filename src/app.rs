@@ -48,7 +48,7 @@ pub fn configure() -> ApplicationBuilder {
             head.defaults(
                 Head::new()
                     .title_template(format!("%s · {}", config.app.name))
-                    .description("A team task tracker that tours every feature of Laravel for Rust and Inertia.")
+                    .description("A team task tracker that tours Laravel for Rust and Inertia.")
                     .og_type(OgType::Website)
                     .og_site_name(&config.app.name),
             );
