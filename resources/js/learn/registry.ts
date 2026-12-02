@@ -1,0 +1,1324 @@
+import type { CodeRef } from './source';
+
+export interface DocLink {
+    label: string;
+    href: string;
+}
+
+export interface Topic {
+    id: string;
+    title: string;
+    /** Which screen the topic lives on, used to group the Learning hub. */
+    area: string;
+    /** A link to see it running. */
+    page?: string;
+    summary: string;
+    laravel: string[];
+    inertia: string[];
+    docs: DocLink[];
+    refs: CodeRef[];
+}
+
+const RUST_DOCS = 'https://laravel.com/rust/docs';
+const INERTIA_DOCS = 'https://inertiajs.com/docs/v3';
+
+const rust = (page: string, anchor?: string, label?: string): DocLink => ({
+    label: label ?? `${page}.md${anchor ? `#${anchor}` : ''}`,
+    href: `${RUST_DOCS}/${page}${anchor ? `#${anchor}` : ''}`,
+});
+const inertia = (path: string, label: string): DocLink => ({
+    label: `Inertia: ${label}`,
+    href: `${INERTIA_DOCS}/${path}`,
+});
+
+export const topics: Topic[] = [
+    // ─── App shell ───────────────────────────────────────────────────────────
+    {
+        id: 'app.bootstrap',
+        title: 'Booting the application',
+        area: 'App shell',
+        summary:
+            '`Application::configure()` is the single place where migrations, auth guards, routes, middleware, head defaults, and error rendering are wired together. On the client, `createInertiaApp` resolves page components, applies a default layout, and plugs Echo into live props.',
+        laravel: ['Application builder', 'Service container', 'Middleware groups', 'Error handling'],
+        inertia: ['createInertiaApp', 'Default layouts', 'Live transport (echo)', 'Progress bar'],
+        docs: [rust('lifecycle'), rust('structure'), inertia('installation/client-side-setup', 'client-side setup')],
+        refs: [
+            { path: 'src/app.rs', anchor: 'pub fn configure()', note: 'Everything the app needs is registered here.' },
+            {
+                path: 'resources/js/app.tsx',
+                anchor: 'void createInertiaApp({',
+                note: 'The Inertia client entry point.',
+            },
+        ],
+    },
+    {
+        id: 'layout.shared',
+        title: 'Shared props: the signed-in user on every page',
+        area: 'App shell',
+        summary:
+            "`HandleInertiaRequests::share` runs on every Inertia request. It loads the user from the session guard, reads the session flash `status`, merges the user's feature flags, and shares lazily evaluated values (`unread`, `recent_projects`) that are only computed when included.",
+        laravel: ['Inertia middleware', 'request.user()', 'Session', 'Feature flags'],
+        inertia: ['Shared data', 'usePage()', 'Persistent layout', 'TypeScript InertiaConfig'],
+        docs: [rust('inertia', 'shared-data'), inertia('data-props/shared-data', 'shared data')],
+        refs: [
+            { path: 'src/http/middleware/handle_inertia_requests.rs', anchor: 'async fn share' },
+            {
+                path: 'resources/js/types/inertia.d.ts',
+                anchor: "declare module '@inertiajs/core'",
+                note: 'Types shared props + flash for every usePage() call.',
+            },
+            { path: 'resources/js/layouts/AppLayout.tsx', anchor: 'const { props, flash } = usePage()' },
+        ],
+    },
+    {
+        id: 'layout.unread',
+        title: 'Live unread badge',
+        area: 'App shell',
+        page: '/notifications',
+        summary:
+            "The bell count is a *live prop*. When the custom `Inbox` notification channel stores an item it dispatches `InboxUpdated`, which broadcasts on the private `users.{id}` channel. Inertia's Echo transport hears it and partially reloads only `unread`. No polling, no custom JS.",
+        laravel: ['Broadcast events', 'Private channels', 'Channel authorization', 'Reverb'],
+        inertia: ['Live props', 'Lazy props', 'Partial reloads'],
+        docs: [rust('inertia', 'live-props'), rust('broadcasting'), rust('websockets')],
+        refs: [
+            { path: 'src/http/middleware/handle_inertia_requests.rs', anchor: 'unread => {', lines: 6 },
+            {
+                path: 'src/events/mod.rs',
+                anchor: 'pub struct InboxUpdated',
+                note: 'One attribute turns an event into a broadcast.',
+            },
+            {
+                path: 'src/routes/channels.rs',
+                anchor: 'async fn own_channel',
+                note: 'Only you may listen on your own channel.',
+            },
+            { path: 'src/notifications.rs', anchor: 'impl Inbox {' },
+        ],
+    },
+    {
+        id: 'layout.flash',
+        title: 'Flash toasts',
+        area: 'App shell',
+        summary:
+            'Handlers call `inertia::flash("toast", ..)` before redirecting. The value rides along on the next page only, and the layout renders it from `usePage().flash`. Session-flashed `status` values (set with `Redirect::with`) arrive as a shared prop instead.',
+        laravel: ['inertia::flash', 'Redirect::with', 'Session flash'],
+        inertia: ['Flash data', 'usePage().flash'],
+        docs: [rust('inertia', 'flash-data'), inertia('data-props/flash-data', 'flash data')],
+        refs: [
+            { path: 'src/http/handlers/projects.rs', anchor: 'inertia::flash("toast", format!("Project', lines: 3 },
+            { path: 'resources/js/layouts/AppLayout.tsx', anchor: 'function Toaster(' },
+        ],
+    },
+    {
+        id: 'layout.learning',
+        title: 'This toggle: optimistic preference update',
+        area: 'App shell',
+        summary:
+            'Flipping Learning mode sends `PATCH /preferences` with only `learning_mode`. The input uses `Sometimes<bool>` so omitted fields stay untouched, and the value lives inside a JSON column (`db::Json`). On the client, `router.patch(..., { optimistic })` updates the UI before the server answers and rolls back on failure.',
+        laravel: ['Sometimes<T> inputs', 'JSON columns (db::Json)', 'update! macro'],
+        inertia: ['Optimistic updates', 'router.patch', 'preserveScroll / only'],
+        docs: [rust('validation'), rust('models'), inertia('the-basics/manual-visits', 'manual visits')],
+        refs: [
+            { path: 'src/http/handlers/preferences.rs', anchor: 'pub struct UpdatePreferences' },
+            { path: 'src/models/user.rs', anchor: 'pub struct Preferences' },
+            { path: 'resources/js/learn/LearningContext.tsx', anchor: 'router.patch(' },
+        ],
+    },
+    {
+        id: 'layout.banner',
+        title: 'Maintenance banner (global feature flag)',
+        area: 'App shell',
+        page: '/admin/features',
+        summary:
+            '`maintenance_banner` is a scope-less flag. Admins flip it for everyone from the Feature flags page, and every page sees it through the shared `features` prop.',
+        laravel: ['#[flag]', 'feature::active', 'feature::everyone()'],
+        inertia: ['Shared data'],
+        docs: [rust('feature-flags')],
+        refs: [
+            { path: 'src/features.rs', anchor: 'pub fn maintenance_banner' },
+            { path: 'src/http/middleware/handle_inertia_requests.rs', anchor: 'let mut flags', lines: 5 },
+        ],
+    },
+    {
+        id: 'layout.nav',
+        title: 'Navigation with prefetching',
+        area: 'App shell',
+        summary:
+            'Every nav item is an Inertia `<Link prefetch>`. Hovering for 75ms fetches the next page in the background, so clicking feels instant. Recent projects come from the session, written by `projects::show` and shared lazily.',
+        laravel: ['Session (put/get)', 'Lazy shared props'],
+        inertia: ['<Link>', 'Prefetching', 'cacheFor'],
+        docs: [rust('inertia', 'prefetching'), inertia('data-props/prefetching', 'prefetching')],
+        refs: [
+            { path: 'resources/js/layouts/AppLayout.tsx', anchor: 'function NavLink(' },
+            { path: 'src/http/handlers/projects.rs', anchor: 'fn remember_recent_project' },
+        ],
+    },
+
+    // ─── Public pages ────────────────────────────────────────────────────────
+    {
+        id: 'public.head',
+        title: 'Head metadata from Rust',
+        area: 'Public pages',
+        page: '/about',
+        summary:
+            'Titles, descriptions, Open Graph tags, and robots directives are built in Rust: app-wide defaults in `with_head`, per-route values with `.with_head(..)`, and per-request values with `head::merge`. With `serverHead: true`, Inertia swaps them on every visit.',
+        laravel: ['Head builder', 'title_template', 'Robots'],
+        inertia: ['serverHead'],
+        docs: [rust('head')],
+        refs: [
+            { path: 'src/app.rs', anchor: '.with_head(|head, config| {' },
+            { path: 'src/http/handlers/projects.rs', anchor: 'head::merge(' },
+        ],
+    },
+    {
+        id: 'public.about',
+        title: 'Handler-less pages with route.inertia',
+        area: 'Public pages',
+        page: '/about',
+        summary:
+            'Static pages don\'t need a handler. `route.inertia("/about", "About")` renders a component directly, and `CacheHeaders` middleware lets browsers and CDNs cache it.',
+        laravel: ['route.inertia', 'CacheHeaders middleware', 'permanent_redirect'],
+        inertia: ['Page components'],
+        docs: [rust('routing'), rust('middleware')],
+        refs: [{ path: 'src/routes/web.rs', anchor: '.inertia("/about", "About")', lines: 7 }],
+    },
+
+    // ─── Auth ────────────────────────────────────────────────────────────────
+    {
+        id: 'auth.login',
+        title: 'Rate-limited login',
+        area: 'Authentication',
+        page: '/login',
+        summary:
+            'The login handler validates a `#[laravel::input]` struct (`Password` never prints), checks a per-email+IP rate limit, then calls `auth.attempt(..).remember(..)`. `#[laravel::auth::page(login)]` tells the framework where to send guests who hit protected routes.',
+        laravel: ['Session guard', 'auth.attempt', 'Rate limiting', 'Auth pages', '#[transform(lowercase)]'],
+        inertia: ['<Form>', 'Validation errors', 'processing state'],
+        docs: [rust('authentication'), rust('rate-limiting'), inertia('the-basics/forms', 'forms')],
+        refs: [
+            { path: 'src/http/handlers/auth/session.rs', anchor: 'pub struct Login' },
+            { path: 'src/http/handlers/auth/session.rs', anchor: 'pub async fn store(' },
+            { path: 'resources/js/pages/auth/Login.tsx', anchor: '<Form' },
+        ],
+    },
+    {
+        id: 'auth.register',
+        title: 'Registration kicks off a durable workflow',
+        area: 'Authentication',
+        page: '/register',
+        summary:
+            'Validation covers uniqueness, confirmation, password strength (a `PasswordRule` registered in the container), and `accepted`. Creating the user fires a `Created<User>` model event; a listener starts the `OnboardUser` workflow, which sends a welcome email, *sleeps for two days*, then sends tips.',
+        laravel: ['Validation rules', 'Model events', 'Listeners', 'Workflows (run.sleep)', 'Email verification'],
+        inertia: ['<Form>', 'resetOnError'],
+        docs: [rust('validation'), rust('workflows'), rust('verification')],
+        refs: [
+            { path: 'src/http/handlers/auth/registration.rs', anchor: 'pub struct Registration' },
+            { path: 'src/listeners/mod.rs', anchor: 'pub async fn start_onboarding' },
+            { path: 'src/workflows/onboard_user.rs', anchor: 'impl OnboardUser {' },
+        ],
+    },
+    {
+        id: 'auth.passwords',
+        title: 'Password reset broker',
+        area: 'Authentication',
+        page: '/forgot-password',
+        summary:
+            '`Passwords<User>` sends signed reset links and validates tokens. The reset page checks the token up front (`valid` prop) so an expired link says so before you type anything. The request route is throttled to 3/min.',
+        laravel: ['Passwords broker', 'Throttle middleware', 'Auth pages'],
+        inertia: ['<Form>', 'Hidden inputs'],
+        docs: [rust('passwords')],
+        refs: [
+            {
+                path: 'src/http/handlers/auth/new_password.rs',
+                anchor: '#[laravel::auth::page(reset_password)]',
+                lines: 12,
+            },
+            { path: 'src/routes/web.rs', anchor: '.post("/forgot-password"', lines: 2 },
+        ],
+    },
+    {
+        id: 'auth.verify',
+        title: 'Email verification gate',
+        area: 'Authentication',
+        summary:
+            'App routes run behind a `verified()` middleware group (`Authenticate` + `RequireVerifiedEmail`). Verification links are signed URLs; resending is throttled.',
+        laravel: ['MustVerifyEmail', 'Signed URLs', 'Middleware groups'],
+        inertia: ['<Form>'],
+        docs: [rust('verification')],
+        refs: [
+            { path: 'src/routes/web.rs', anchor: 'pub fn verified()' },
+            { path: 'src/http/handlers/auth/email_verification.rs', anchor: '#[laravel::auth::page(verify_email)]' },
+        ],
+    },
+
+    // ─── Dashboard ───────────────────────────────────────────────────────────
+    {
+        id: 'dashboard.stats',
+        title: 'Cached stats from concurrent queries',
+        area: 'Dashboard',
+        page: '/dashboard',
+        summary:
+            'Three counts run concurrently with `task::try_join!` and the result is cached per user for a minute with `cache::remember`. `Task::open()` and `Task::overdue()` are reusable query conditions defined on the model.',
+        laravel: ['cache::remember', 'task::try_join!', 'Query conditions'],
+        inertia: ['Regular props'],
+        docs: [rust('cache'), rust('tasks'), rust('queries')],
+        refs: [
+            { path: 'src/http/handlers/dashboard.rs', anchor: 'let stats = cache::remember', lines: 4 },
+            { path: 'src/http/handlers/dashboard.rs', anchor: 'async fn stats_for' },
+            { path: 'src/models/task.rs', anchor: 'pub fn overdue() -> Condition' },
+        ],
+    },
+    {
+        id: 'dashboard.activity',
+        title: 'Deferred activity feed over a polymorphic relation',
+        area: 'Dashboard',
+        page: '/dashboard',
+        summary:
+            "The feed is an `inertia::defer` prop in the `feed` group. The page renders immediately, then Inertia fetches the feed in a second request. Each activity's `subject` is a `morph_to` relation that can be a Task or a Project.",
+        laravel: ['Polymorphic relations (#[morph])', 'Eager loading', 'exists_where'],
+        inertia: ['Deferred props', '<Deferred>', 'Prop groups'],
+        docs: [
+            rust('inertia', 'deferred-props'),
+            rust('model-relationships'),
+            inertia('data-props/deferred-props', 'deferred props'),
+        ],
+        refs: [
+            { path: 'src/http/handlers/dashboard.rs', anchor: 'async fn activity_for' },
+            { path: 'src/models/activity.rs', anchor: 'pub enum Subject' },
+            { path: 'resources/js/pages/Dashboard.tsx', anchor: '<Deferred data="activity"', lines: 12 },
+        ],
+    },
+    {
+        id: 'dashboard.insights',
+        title: 'Flag-gated insights with a rescue fallback',
+        area: 'Dashboard',
+        page: '/dashboard',
+        summary:
+            'Insights only exist for users with the `dashboard_insights` flag. The prop is deferred in its own group (so it loads in parallel with the feed) and marked `.rescue()`: if it fails, the page shows a fallback instead of an error. `task::map` counts each status concurrently.',
+        laravel: ['Feature flags', 'task::map', 'with_count', 'Conditional props (if in props!)'],
+        inertia: ['Deferred groups', '<Deferred rescue>'],
+        docs: [rust('feature-flags'), rust('tasks'), rust('inertia', 'deferred-props')],
+        refs: [
+            { path: 'src/http/handlers/dashboard.rs', anchor: 'if insights {', lines: 5 },
+            { path: 'src/http/handlers/dashboard.rs', anchor: 'async fn insights_for' },
+            { path: 'src/features.rs', anchor: 'pub fn dashboard_insights' },
+        ],
+    },
+    {
+        id: 'dashboard.pulse',
+        title: 'System pulse via polling',
+        area: 'Dashboard',
+        page: '/dashboard',
+        summary:
+            '`pulse` is a lazy prop the page polls every 5 seconds with `usePoll(5000, { only: ["pulse"] })`, so only that one value is recomputed. It reads live queue sizes from the queue manager.',
+        laravel: ['Lazy props', 'queue::manager().sizes'],
+        inertia: ['usePoll', 'Partial reloads (only)'],
+        docs: [rust('inertia', 'polling'), rust('queues'), inertia('data-props/polling', 'polling')],
+        refs: [
+            { path: 'src/http/handlers/dashboard.rs', anchor: 'async fn pulse()' },
+            { path: 'resources/js/pages/Dashboard.tsx', anchor: 'usePoll(', lines: 3 },
+        ],
+    },
+    {
+        id: 'dashboard.tips',
+        title: 'Tips resolved once per day',
+        area: 'Dashboard',
+        page: '/dashboard',
+        summary:
+            '`inertia::once(..).until(1.days())` resolves the tips once, caches them in the browser, and skips sending them again until they expire.',
+        laravel: ['inertia::once'],
+        inertia: ['Once props'],
+        docs: [rust('inertia', 'lazy-deferred-and-other-props')],
+        refs: [{ path: 'src/http/handlers/dashboard.rs', anchor: 'tips => inertia::once', lines: 1 }],
+    },
+
+    // ─── Projects ────────────────────────────────────────────────────────────
+    {
+        id: 'projects.index',
+        title: 'Filterable project list',
+        area: 'Projects',
+        page: '/projects',
+        summary:
+            "`#[laravel::query]` turns the query string into a validated struct. The handler queries through a `belongs_to_many` relation and adds `tasks_count`/`open_tasks_count` with `with_count`, where `open_tasks` is a filtered `has_many`. The search box calls `router.get` with `preserveState` and `replace` so typing doesn't spam history.",
+        laravel: ['#[laravel::query]', 'belongs_to_many', 'with_count', 'Filtered relations'],
+        inertia: ['router.get', 'preserveState', 'replace', 'useRemember'],
+        docs: [rust('validation'), rust('model-relationships'), inertia('the-basics/manual-visits', 'manual visits')],
+        refs: [
+            { path: 'src/http/handlers/projects.rs', anchor: 'pub struct ProjectFilters' },
+            { path: 'src/http/handlers/projects.rs', anchor: 'pub async fn index(' },
+            { path: 'resources/js/pages/Projects/Index.tsx', anchor: 'router.get(', lines: 4 },
+        ],
+    },
+    {
+        id: 'projects.create',
+        title: 'Creating a project: inputs that fill models',
+        area: 'Projects',
+        page: '/projects/create',
+        summary:
+            '`#[laravel::input(fills = Project)]` validates the body and can be spread straight into `create!(Project { owner: &user, ..input })`. A `creating` model hook generates the unique slug, and the owner is attached through the pivot with `joined!(Membership { role })`.',
+        laravel: ['Input fills', 'create! macro', 'Model hooks', 'Pivot (join_row)', 'route_key = "slug"'],
+        inertia: ['<Form>', 'Validation errors'],
+        docs: [rust('models'), rust('model-relationships'), rust('validation')],
+        refs: [
+            { path: 'src/http/handlers/projects.rs', anchor: 'pub struct NewProject' },
+            { path: 'src/http/handlers/projects.rs', anchor: 'pub async fn store(' },
+            { path: 'src/models/project.rs', anchor: 'impl Hooks for Project' },
+        ],
+    },
+    {
+        id: 'projects.edit',
+        title: 'Editing: policies in validation, encrypted secrets, custom errors',
+        area: 'Projects',
+        summary:
+            'The input authorizes itself with `#[validate(authorize(ProjectPolicy::update, route("project")))]`. The webhook secret is stored as `Encrypted<String>`. Saving an archived project returns a `ProjectArchived` error, which `with_errors` maps to HTTP 423 and renders as an Inertia page.',
+        laravel: ['Authorization in validation', 'Encrypted<String>', 'Custom error rendering', 'URL validation'],
+        inertia: ['Error pages', '<Form>'],
+        docs: [
+            rust('authorization'),
+            rust('encryption'),
+            rust('errors'),
+            rust('inertia', 'rendering-an-error-as-a-page'),
+        ],
+        refs: [
+            { path: 'src/http/handlers/projects.rs', anchor: 'pub struct EditProject' },
+            { path: 'src/support/errors.rs', anchor: 'pub struct ProjectArchived' },
+            { path: 'src/app.rs', anchor: '.status::<ProjectArchived>(423)', lines: 12 },
+        ],
+    },
+    {
+        id: 'projects.policy',
+        title: 'Project policy',
+        area: 'Projects',
+        summary:
+            "`#[policy]` structs hold authorization logic. `before` lets admins do anything; `view` hides projects you're not in with `Access::deny_as_not_found()` (a 404, not a 403, so URLs don't leak). Handlers call `user.authorize(..)` and send `can` flags to the page.",
+        laravel: ['#[policy]', 'Access::deny_as_not_found', 'user.can / authorize'],
+        inertia: ['Props-driven UI'],
+        docs: [rust('authorization')],
+        refs: [{ path: 'src/models/project.rs', anchor: 'impl ProjectPolicy {' }],
+    },
+    {
+        id: 'projects.tasks',
+        title: 'Live task list (real-time)',
+        area: 'Projects',
+        summary:
+            '`tasks` is a lazy prop with `.live(on_channel::<TaskChanged>(projects.{id}))` and `.throttle(1s)`. Task model events (`Created`, `Updated`, `Deleted`) run listeners that broadcast `TaskChanged`, so every open browser refreshes the list. Open this project in two windows to try it.',
+        laravel: ['Model events', 'Listeners', 'Broadcast events', 'Private channel auth'],
+        inertia: ['Live props', 'throttle', 'Status filter via router.get + only'],
+        docs: [rust('inertia', 'live-props'), rust('events'), rust('broadcasting')],
+        refs: [
+            { path: 'src/http/handlers/projects.rs', anchor: 'tasks => inertia::lazy', lines: 16 },
+            { path: 'src/events/mod.rs', anchor: 'pub struct TaskChanged' },
+            { path: 'src/listeners/mod.rs', anchor: 'pub async fn record_task_updated' },
+            { path: 'src/routes/channels.rs', anchor: 'async fn project_member' },
+        ],
+    },
+    {
+        id: 'projects.stats',
+        title: 'Deferred, cached, live stats with a debounced cache bust',
+        area: 'Projects',
+        summary:
+            'Stats are deferred (the page renders first), cached for 10 minutes, and live. Each task change dispatches `ForgetProjectStats`, a job with `debounce_for = 5s, max_wait = 30s`: a burst of 20 edits clears the cache once. `computed_at` shows when the numbers were really computed.',
+        laravel: ['Debounced jobs', 'cache::remember / forget', 'Deferred + live props'],
+        inertia: ['<Deferred>', 'Live props'],
+        docs: [rust('queues'), rust('cache'), rust('inertia', 'deferred-props')],
+        refs: [
+            { path: 'src/http/handlers/projects.rs', anchor: 'async fn stats_for' },
+            { path: 'src/jobs/forget_project_stats.rs', anchor: 'impl ForgetProjectStats {' },
+        ],
+    },
+    {
+        id: 'projects.activity',
+        title: 'Activity loaded when scrolled into view',
+        area: 'Projects',
+        summary:
+            '`activity` is an `inertia::optional` prop. It is never sent unless asked for. `<WhenVisible data="activity">` requests it when the panel scrolls into view.',
+        laravel: ['inertia::optional', 'morph queries (subject.is)'],
+        inertia: ['<WhenVisible>', 'Optional props'],
+        docs: [rust('inertia', 'load-when-visible'), inertia('data-props/load-when-visible', 'load when visible')],
+        refs: [
+            { path: 'src/http/handlers/projects.rs', anchor: 'activity => inertia::optional', lines: 16 },
+            { path: 'resources/js/pages/Projects/Show.tsx', anchor: '<WhenVisible', lines: 4 },
+        ],
+    },
+    {
+        id: 'projects.presence',
+        title: "Who's viewing (presence channel)",
+        area: 'Projects',
+        summary:
+            "A presence channel, `projects.{id}.viewers`, returns each member's public summary from its authorization callback. `useEchoPresence` receives `here`/`joining`/`leaving` callbacks to keep the avatar stack current.",
+        laravel: ['Presence channels', 'Member payloads'],
+        inertia: ['Echo (useEchoPresence)'],
+        docs: [rust('broadcasting', 'public-and-presence-channels')],
+        refs: [
+            { path: 'src/routes/channels.rs', anchor: 'async fn project_viewer' },
+            { path: 'resources/js/components/Viewers.tsx', anchor: 'export function Viewers' },
+        ],
+    },
+    {
+        id: 'projects.new-task',
+        title: 'New task form → event → queued notification',
+        area: 'Projects',
+        summary:
+            'The form posts with `errorBag="task"`, so its errors never collide with the invite form on the same page. The input authorizes against the project, validates `today_or_after` and `exists`, and uses `invalid!` for a cross-field rule. Assigning someone dispatches `TaskAssigned`; a *queued* listener sends `TaskAssignedNotice` by mail **and** to the custom Inbox channel.',
+        laravel: [
+            'Form error bags',
+            'invalid!',
+            'Queued listeners',
+            'Notifications (mail + custom channel)',
+            'Mailables',
+        ],
+        inertia: ['<Form errorBag>', 'resetOnSuccess'],
+        docs: [rust('validation'), rust('notifications'), rust('mail'), rust('events')],
+        refs: [
+            { path: 'src/http/handlers/project_tasks.rs', anchor: 'pub struct NewTask' },
+            { path: 'src/http/handlers/project_tasks.rs', anchor: 'pub async fn store(' },
+            { path: 'src/listeners/mod.rs', anchor: 'pub async fn notify_assignee' },
+            { path: 'src/notifications.rs', anchor: 'impl TaskAssignedNotice {', nth: 2 },
+        ],
+    },
+    {
+        id: 'projects.members',
+        title: 'Inviting members (pivot with a role)',
+        area: 'Projects',
+        summary:
+            'Members live in `project_user` with a `role`, modelled by `#[join_row] Membership`. The invite input validates `exists(User::email)` with a custom message and uses the `invite` error bag. The removal route takes two route params with `Params<(String, i64)>`.',
+        laravel: ['belongs_to_many + #[join_row]', 'exists rule', 'invalid!', 'Notifications'],
+        inertia: ['<Form errorBag="invite">', '<Link method="delete">'],
+        docs: [rust('model-relationships'), rust('validation')],
+        refs: [
+            { path: 'src/http/handlers/project_members.rs', anchor: 'pub struct Invitation' },
+            { path: 'src/models/project.rs', anchor: 'pub struct Membership' },
+        ],
+    },
+    {
+        id: 'projects.export',
+        title: 'CSV export on a queue',
+        area: 'Projects',
+        summary:
+            "Exporting dispatches `ExportProject` to the `exports` queue (3 tries, backoff, timeout). The job takes a cache lock so two exports don't race, writes a CSV with `storage::put`, emails it as an attachment, and drops an Inbox notice. The route is throttled to 2/min.",
+        laravel: ['Queued jobs', 'cache::lock', 'Storage', 'Mail attachments', 'Throttle'],
+        inertia: ['<Form> (button-only)'],
+        docs: [rust('queues'), rust('filesystem'), rust('mail')],
+        refs: [
+            { path: 'src/jobs/export_project.rs', anchor: 'impl ExportProject {' },
+            { path: 'src/mail.rs', anchor: 'pub struct ExportReady' },
+        ],
+    },
+    {
+        id: 'projects.archive',
+        title: 'Archive is a sub-resource',
+        area: 'Projects',
+        summary:
+            'Instead of a custom `archive` verb, archiving is `POST /projects/{project}/archive` and restoring is `DELETE` on the same URL, in its own `project_archives` handler module.',
+        laravel: ['Resource-oriented handlers', 'Activity log'],
+        inertia: ['<Link method="post" as="button">'],
+        docs: [rust('handlers'), rust('routing')],
+        refs: [{ path: 'src/http/handlers/project_archives.rs', anchor: 'pub async fn store(' }],
+    },
+    {
+        id: 'projects.board',
+        title: 'Kanban board: feature-gated, optimistic drag and drop',
+        area: 'Projects',
+        summary:
+            'The route is wrapped in `RequireFeature::new(features::kanban_board).otherwise(..)`. The flag is on for admins and for a 50% `Lottery` of everyone else. Dropping a card sends `PATCH /tasks/{id}` with only `status`; the `optimistic` callback moves the card instantly, and the live prop syncs everyone else.',
+        laravel: ['RequireFeature middleware', 'Lottery', 'Sometimes<T> PATCH'],
+        inertia: ['Optimistic updates', 'Live props', 'router.patch'],
+        docs: [
+            rust('feature-flags', 'middleware'),
+            rust('lottery'),
+            inertia('the-basics/optimistic-updates', 'optimistic updates'),
+        ],
+        refs: [
+            { path: 'src/routes/web.rs', anchor: '.get("/projects/{project}/board"', lines: 5 },
+            { path: 'src/features.rs', anchor: 'pub fn kanban_board' },
+            { path: 'resources/js/pages/Projects/Board.tsx', anchor: 'router.patch(', lines: 12 },
+        ],
+    },
+
+    // ─── Tasks ───────────────────────────────────────────────────────────────
+    {
+        id: 'tasks.index',
+        title: 'Search or filter, then paginate',
+        area: 'Tasks',
+        page: '/tasks',
+        summary:
+            'With a search term the handler uses `Task::search(..)` (the model is `#[model(searchable)]`, title weighted ×3); otherwise it builds filters from the query struct. Both paginate 12 per page and `.appends(&filters)` keeps filters in every page link.',
+        laravel: ['Full-text search', 'paginate + appends', 'Optional filters'],
+        inertia: ['Pagination links', 'router.get with preserveState'],
+        docs: [rust('search'), rust('pagination')],
+        refs: [
+            { path: 'src/http/handlers/tasks.rs', anchor: 'pub async fn index(' },
+            { path: 'src/models/task.rs', anchor: 'pub struct Task {' },
+            { path: 'resources/js/components/Pagination.tsx', anchor: 'export function Pagination' },
+        ],
+    },
+    {
+        id: 'tasks.edit',
+        title: 'Inline editing with PATCH + Sometimes<T>',
+        area: 'Tasks',
+        summary:
+            'Every field in `EditTask` is `Sometimes<T>`: absent means "don\'t touch", `null` means "clear". `update!(task { ..input })` applies only what was sent. `actions::tasks::changed` then reacts: assignment events, starting or cancelling the review workflow, or completing the task.',
+        laravel: ['Sometimes<T>', 'update! macro', 'Actions'],
+        inertia: ['useForm', 'isDirty', 'transform', 'recentlySuccessful'],
+        docs: [rust('validation'), rust('models'), inertia('the-basics/forms', 'useForm')],
+        refs: [
+            { path: 'src/http/handlers/tasks.rs', anchor: 'pub struct EditTask' },
+            { path: 'src/actions/tasks.rs', anchor: 'pub async fn changed(' },
+            { path: 'resources/js/pages/Tasks/Show.tsx', anchor: 'const form = useForm(', lines: 10 },
+        ],
+    },
+    {
+        id: 'tasks.review',
+        title: 'Review: a workflow that waits for a human',
+        area: 'Tasks',
+        summary:
+            "Moving a task to Review starts the `ReviewTask` workflow. It notifies the owner, then **suspends** on `run.wait_for(decision(task_id)).timeout(3.days())`. The owner's form calls `workflow::resume(token, decision)`, the run continues where it left off, and the task is completed, sent back, or expires.",
+        laravel: ['Durable workflows', 'wait_for tokens', 'workflow::resume', 'workflow::waiting_for'],
+        inertia: ['<Form errorBag="review">'],
+        docs: [rust('workflows')],
+        refs: [
+            { path: 'src/workflows/review_task.rs', anchor: 'impl ReviewTask {' },
+            { path: 'src/http/handlers/task_reviews.rs', anchor: 'pub async fn store(' },
+        ],
+    },
+    {
+        id: 'tasks.comments',
+        title: 'Live comments + typing indicator',
+        area: 'Tasks',
+        summary:
+            'Comments are a lazy live prop on the project channel. Posting is throttled (10/min) and uses the `comment` error bag. The "someone is typing…" hint is a *client event*: browsers whisper to each other through Reverb without hitting the Rust server.',
+        laravel: ['Live props', 'Throttle', 'Model events → broadcast'],
+        inertia: ['<Form errorBag>', 'Echo whisper'],
+        docs: [rust('broadcasting', 'client-events'), rust('inertia', 'live-props')],
+        refs: [
+            { path: 'src/http/handlers/tasks.rs', anchor: 'comments => inertia::lazy', lines: 23 },
+            { path: 'src/listeners/mod.rs', anchor: 'pub async fn broadcast_new_comment' },
+            { path: 'resources/js/pages/Tasks/Show.tsx', anchor: 'function useTyping(' },
+        ],
+    },
+    {
+        id: 'tasks.attachments',
+        title: 'File uploads & private downloads',
+        area: 'Tasks',
+        summary:
+            '`UploadedFile` is validated (`max_kilobytes`, `mimes`) and stored on the private disk. Downloads go through a handler that authorizes first, then streams with `storage::download(..).name(..)`. The upload form shows real upload progress.',
+        laravel: ['UploadedFile', 'Storage disks', 'storage::download'],
+        inertia: ['File uploads', 'progress'],
+        docs: [rust('filesystem'), rust('requests'), inertia('the-basics/file-uploads', 'file uploads')],
+        refs: [
+            { path: 'src/http/handlers/task_attachments.rs', anchor: 'pub struct NewAttachment' },
+            { path: 'src/http/handlers/task_attachments.rs', anchor: 'pub async fn show(' },
+        ],
+    },
+    {
+        id: 'tasks.complete',
+        title: 'Completing a task fires a signed webhook',
+        area: 'Tasks',
+        summary:
+            "Completion is a sub-resource (`POST/DELETE /tasks/{task}/completion`). It dispatches `TaskCompleted`; a queued listener enqueues `DeliverWebhook` on the `webhooks` queue with 5 tries and stepped backoff. The job signs the body with the project's encrypted secret and uses the HTTP client with a timeout from a typed config section.",
+        laravel: ['Events', 'Queued listeners', 'HTTP client', 'Job retries/backoff', 'Config sections'],
+        inertia: ['<Link method="post">'],
+        docs: [rust('http-client'), rust('queues'), rust('configuration')],
+        refs: [
+            { path: 'src/http/handlers/task_completions.rs', anchor: 'pub async fn store(' },
+            { path: 'src/jobs/deliver_webhook.rs', anchor: 'impl DeliverWebhook {' },
+            { path: 'src/config/services.rs', anchor: 'pub struct Webhooks' },
+        ],
+    },
+
+    // ─── Inbox & search ──────────────────────────────────────────────────────
+    {
+        id: 'inbox.scroll',
+        title: 'Infinite scroll with cursor pagination',
+        area: 'Inbox & search',
+        page: '/notifications',
+        summary:
+            '`inertia::scroll_with` wraps a `cursor_paginate(15)` query. `<InfiniteScroll data="items">` fetches the next cursor as you near the bottom and *merges* the new items into the list.',
+        laravel: ['cursor_paginate', 'inertia::scroll_with'],
+        inertia: ['<InfiniteScroll>', 'Merge props'],
+        docs: [rust('pagination', 'infinite-scroll'), inertia('data-props/infinite-scroll', 'infinite scroll')],
+        refs: [
+            { path: 'src/http/handlers/notifications.rs', anchor: 'pub async fn index(' },
+            { path: 'resources/js/pages/Notifications/Index.tsx', anchor: '<InfiniteScroll', lines: 6 },
+        ],
+    },
+    {
+        id: 'inbox.channel',
+        title: 'A custom notification channel',
+        area: 'Inbox & search',
+        page: '/notifications',
+        summary:
+            '`#[notification::channel(name = "inbox")]` defines a channel next to mail. `Receives<Inbox> for User` says how to route to a user, and notifications opt in with an `inbox()` method. `DueSoonNotice::channels` picks channels per user (mail only if they enabled the digest).',
+        laravel: ['Custom notification channels', 'Receives<T>', 'Selected channels'],
+        inertia: [],
+        docs: [rust('notifications')],
+        refs: [
+            { path: 'src/notifications.rs', anchor: 'impl Receives<Inbox> for User' },
+            { path: 'src/notifications.rs', anchor: 'fn channels(&self, user: &User' },
+        ],
+    },
+    {
+        id: 'inbox.read',
+        title: 'Mark all read: a bulk update',
+        area: 'Inbox & search',
+        page: '/notifications',
+        summary:
+            '`update!(InboxItem::query().filter(..) { read_at: now })` updates many rows in one statement, then dispatches `InboxUpdated` so the live badge drops to zero in every tab.',
+        laravel: ['Bulk update!', 'Broadcast events'],
+        inertia: ['<Link method="post">', 'Live props'],
+        docs: [rust('models')],
+        refs: [{ path: 'src/http/handlers/read_notifications.rs', anchor: 'pub async fn store(' }],
+    },
+    {
+        id: 'search.index',
+        title: 'Global search',
+        area: 'Inbox & search',
+        page: '/search',
+        summary:
+            'Task search goes through the configured search engine (`SEARCH_ENGINE=database` locally) and is scoped to your projects with a filterable attribute. Projects use a plain `contains` query.',
+        laravel: ['Search engine', 'Searchable models'],
+        inertia: ['useRemember', 'router.get'],
+        docs: [rust('search')],
+        refs: [{ path: 'src/http/handlers/search.rs', anchor: 'pub async fn index(' }],
+    },
+
+    // ─── Profile ─────────────────────────────────────────────────────────────
+    {
+        id: 'profile.update',
+        title: 'Profile + avatar upload',
+        area: 'Profile',
+        page: '/profile',
+        summary:
+            'Four forms share one page, each with its own error bag (`profile`, `password`, `sessions`, `delete`). The avatar goes to the **public** disk with `store_as(..).disk("public")`; changing your email resets verification and sends a new link. `unique(User::email, ignore = user)` lets you keep your own address.',
+        laravel: ['Error bags', 'UploadedFile.store_as', 'Public disk', 'unique ignore'],
+        inertia: ['Multiple <Form errorBag>', 'forceFormData'],
+        docs: [rust('validation'), rust('filesystem')],
+        refs: [
+            { path: 'src/http/handlers/profile.rs', anchor: 'pub struct UpdateProfile' },
+            { path: 'src/http/handlers/profile.rs', anchor: 'pub async fn update(' },
+        ],
+    },
+    {
+        id: 'profile.security',
+        title: 'Password & other sessions',
+        area: 'Profile',
+        page: '/profile',
+        summary:
+            '`current_password` checks the password you typed against the stored hash. `auth.update_password` rehashes it, which signs out every other session and remember-me cookie.',
+        laravel: ['current_password rule', 'auth.update_password', 'Hashing'],
+        inertia: ['<Form resetOnSuccess>'],
+        docs: [rust('authentication'), rust('hashing')],
+        refs: [
+            { path: 'src/http/handlers/password.rs', anchor: 'pub struct UpdatePassword' },
+            { path: 'src/http/handlers/other_sessions.rs', anchor: 'pub async fn destroy(' },
+        ],
+    },
+    {
+        id: 'profile.api',
+        title: 'Personal API token + custom guard',
+        area: 'Profile',
+        page: '/profile',
+        summary:
+            'Issuing a token flashes the plain value **once** (`inertia::flash("api_token", ..)`) and stores only a SHA-256 hash. `ApiTokens` is a `#[singleton]` that implements `RequestGuard`, so `/api/*` routes authenticate with `Authenticate::via::<ApiTokens>()` and a bearer token.',
+        laravel: ['Custom RequestGuard', '#[singleton] services', 'API routes', 'Throttle'],
+        inertia: ['Flash data'],
+        docs: [rust('authentication'), rust('container')],
+        refs: [
+            { path: 'src/services/api_tokens.rs', anchor: 'impl RequestGuard for ApiTokens' },
+            { path: 'src/routes/api.rs', anchor: 'pub fn routes' },
+        ],
+    },
+
+    // ─── Admin ───────────────────────────────────────────────────────────────
+    {
+        id: 'admin.features',
+        title: 'Flipping feature flags',
+        area: 'Admin',
+        page: '/admin/features',
+        summary:
+            'Flags are looked up by stored name with `feature::find`, then activated for the current user or for everyone. The admin area is protected by a custom `ensure_admin` middleware that answers non-admins with a 404.',
+        laravel: ['feature::find', 'Scoped flags', 'Custom middleware'],
+        inertia: ['<Form> per row'],
+        docs: [rust('feature-flags'), rust('middleware')],
+        refs: [
+            { path: 'src/http/handlers/admin/features.rs', anchor: 'pub async fn update(' },
+            { path: 'src/http/middleware/mod.rs', anchor: 'pub async fn ensure_admin' },
+        ],
+    },
+    {
+        id: 'admin.users',
+        title: 'Paginated users with counts',
+        area: 'Admin',
+        page: '/admin/users',
+        summary:
+            'Users are paginated 10 per page with `with_count((User::projects, User::assigned_tasks))` and `on_each_side(1)` to keep the page list compact.',
+        laravel: ['paginate', 'with_count', 'on_each_side'],
+        inertia: ['Pagination', 'router.get'],
+        docs: [rust('pagination')],
+        refs: [{ path: 'src/http/handlers/admin/users.rs', anchor: 'pub async fn index(' }],
+    },
+
+    // ─── Behind the scenes ───────────────────────────────────────────────────
+    {
+        id: 'bg.schedule',
+        title: 'Scheduled tasks',
+        area: 'Behind the scenes',
+        summary:
+            'The scheduler runs a job daily (`on_one_runner` so only one server does it), app commands hourly, and framework housekeeping (workflow recovery, pruning). Run it with `cargo run -- schedule:work`.',
+        laravel: ['#[schedule::tasks]', 'on_one_runner', 'without_overlapping'],
+        inertia: [],
+        docs: [rust('scheduling')],
+        refs: [{ path: 'src/console/mod.rs', anchor: 'fn schedule(' }],
+    },
+    {
+        id: 'bg.batch',
+        title: 'Due reminders as a job batch',
+        area: 'Behind the scenes',
+        summary:
+            '`SendDueReminders` fans out one `RemindAssignee` job per person into a batch with `allow_failures`, and a `#[callback]` function runs when the batch finishes.',
+        laravel: ['Job batches', '#[callback]', 'Notifications'],
+        inertia: [],
+        docs: [rust('queues')],
+        refs: [
+            { path: 'src/jobs/send_due_reminders.rs', anchor: 'impl SendDueReminders {' },
+            { path: 'src/jobs/send_due_reminders.rs', anchor: 'pub async fn due_reminders_finished' },
+        ],
+    },
+    {
+        id: 'bg.commands',
+        title: 'Console commands',
+        area: 'Behind the scenes',
+        summary:
+            '`#[command]` functions get typed arguments and a `Console` for tables, prompts with autocomplete, and confirmations. Try `cargo run -- tasks:overdue`, `users:promote`, or `api-tokens:issue`.',
+        laravel: ['#[command]', 'Console tables & prompts'],
+        inertia: [],
+        docs: [rust('console')],
+        refs: [
+            { path: 'src/console/overdue_tasks.rs', anchor: 'pub async fn overdue_tasks(' },
+            { path: 'src/console/promote_user.rs', anchor: 'pub async fn promote_user(' },
+        ],
+    },
+    {
+        id: 'bg.mail',
+        title: 'Mailables & templates',
+        area: 'Behind the scenes',
+        summary:
+            "`#[derive(Mailable)]` structs are rendered with MiniJinja templates in `resources/views/mail`, which extend the framework's `laravel::mail.message` layout. In debug mode you can preview them at `/mail-preview/welcome`.",
+        laravel: ['Mailables', 'Templates', 'Debug-only routes'],
+        inertia: [],
+        docs: [rust('mail'), rust('templates')],
+        refs: [
+            { path: 'src/mail.rs', anchor: 'pub struct TaskAssignedEmail' },
+            { path: 'resources/views/mail/task-assigned-email.html', anchor: '{%', lines: 20 },
+        ],
+    },
+    {
+        id: 'data.schema',
+        title: 'Migrations, factories & seeders',
+        area: 'Behind the scenes',
+        summary:
+            'Forward-only Rust migrations build the schema. Factories (kept in the model file) generate fake data with states like `.done()` or `.overdue()`, and the seeder builds a realistic workspace with `#[seeder(default, without_events)]`.',
+        laravel: ['Migrations', 'Schema builder', 'Factories & states', 'Seeders'],
+        inertia: [],
+        docs: [rust('migrations'), rust('factories'), rust('seeding')],
+        refs: [
+            { path: 'database/migrations/2026_12_01_000001_create_projects_table.rs', anchor: 'pub async fn migrate' },
+            { path: 'src/models/task.rs', anchor: 'impl TaskFactory {' },
+            { path: 'database/seeders/mod.rs', anchor: 'pub async fn database()', lines: 30 },
+        ],
+    },
+    {
+        id: 'data.tests',
+        title: 'Feature tests',
+        area: 'Behind the scenes',
+        summary:
+            'Tests boot the real app with `#[laravel::test]`, act as a user, hit routes, and assert on the Inertia component and props, with subsystems such as queues, mail, notifications and events faked.',
+        laravel: ['#[laravel::test]', 'Fakes', 'Inertia assertions'],
+        inertia: ['Testing pages'],
+        docs: [rust('testing'), rust('inertia', 'testing-pages')],
+        refs: [{ path: 'tests/projects.rs', anchor: '#[laravel::test]', lines: 30 }],
+    },
+];
+
+export const topicById = new Map(topics.map((topic) => [topic.id, topic]));
+
+/** Rows for the feature matrix on /learn. */
+export interface FeatureRow {
+    feature: string;
+    side: 'Laravel' | 'Inertia';
+    category: string;
+    how: string;
+    topics: string[];
+}
+
+export const featureMatrix: FeatureRow[] = [
+    // Laravel: HTTP
+    {
+        side: 'Laravel',
+        category: 'HTTP',
+        feature: 'Routing, groups & prefixes',
+        how: 'Guest/account/app/admin route groups, resource! routes, fallback 404',
+        topics: ['public.about', 'auth.verify'],
+    },
+    {
+        side: 'Laravel',
+        category: 'HTTP',
+        feature: 'route.inertia & redirects',
+        how: '/about and /learn render without a handler; /docs → /learn',
+        topics: ['public.about'],
+    },
+    {
+        side: 'Laravel',
+        category: 'HTTP',
+        feature: 'Resource handlers & sub-resources',
+        how: 'projects, tasks, plus archive/completion/review/export sub-resources',
+        topics: ['projects.archive', 'tasks.complete'],
+    },
+    {
+        side: 'Laravel',
+        category: 'HTTP',
+        feature: 'Middleware (built-in & custom)',
+        how: 'Authenticate, RequireVerifiedEmail, Throttle, CacheHeaders, ensure_admin, server timing',
+        topics: ['admin.features', 'auth.verify'],
+    },
+    {
+        side: 'Laravel',
+        category: 'HTTP',
+        feature: 'Rate limiting',
+        how: 'Login attempts via rate_limit::check/hit/clear; Throttle on forms & API',
+        topics: ['auth.login'],
+    },
+    {
+        side: 'Laravel',
+        category: 'HTTP',
+        feature: 'Head metadata',
+        how: 'Defaults, per-route and per-request titles/descriptions/robots',
+        topics: ['public.head'],
+    },
+    {
+        side: 'Laravel',
+        category: 'HTTP',
+        feature: 'Error handling',
+        how: 'ProjectArchived → 423 page, TooManyAttempts page, 419 → redirect back',
+        topics: ['projects.edit'],
+    },
+    {
+        side: 'Laravel',
+        category: 'HTTP',
+        feature: 'JSON API',
+        how: '/api/me, /api/tasks (Paginator JSON), POST completion → 201',
+        topics: ['profile.api'],
+    },
+    // Laravel: Validation
+    {
+        side: 'Laravel',
+        category: 'Validation',
+        feature: '#[laravel::input] & fills',
+        how: 'Validated bodies spread into create!/update!',
+        topics: ['projects.create', 'projects.new-task'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Validation',
+        feature: '#[laravel::query]',
+        how: 'Typed, validated query-string filters',
+        topics: ['projects.index', 'tasks.index'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Validation',
+        feature: 'Sometimes<T>',
+        how: 'PATCH bodies that only touch present fields',
+        topics: ['tasks.edit', 'layout.learning'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Validation',
+        feature: 'Authorization in inputs',
+        how: 'authorize(Policy::x, route("param")) on inputs',
+        topics: ['projects.edit', 'projects.new-task'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Validation',
+        feature: 'Error bags',
+        how: 'task/invite/comment/review/attachment/profile/password/sessions/delete',
+        topics: ['projects.new-task', 'profile.update'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Validation',
+        feature: 'invalid! & custom messages',
+        how: 'Cross-field rules after validation',
+        topics: ['projects.members', 'projects.new-task'],
+    },
+    // Laravel: Auth
+    {
+        side: 'Laravel',
+        category: 'Auth',
+        feature: 'Session guard & auth pages',
+        how: 'Login, logout, register, remember me',
+        topics: ['auth.login', 'auth.register'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Auth',
+        feature: 'Password reset & verification',
+        how: 'Passwords broker, signed verification links',
+        topics: ['auth.passwords', 'auth.verify'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Auth',
+        feature: 'Policies',
+        how: 'ProjectPolicy, TaskPolicy, CommentPolicy with before & deny_as_not_found',
+        topics: ['projects.policy'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Auth',
+        feature: 'Custom request guard',
+        how: 'Bearer API tokens via ApiTokens',
+        topics: ['profile.api'],
+    },
+    // Laravel: Data
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Models, hooks & route keys',
+        how: 'Project slug hook, route_key = "slug"',
+        topics: ['projects.create'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Relationships',
+        how: 'belongs_to, has_many (+filter), latest_of_many, belongs_to_many + join_row, morph_to/morph_many',
+        topics: ['projects.index', 'dashboard.activity', 'projects.members'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Typed queries & conditions',
+        how: 'Task::open(), overdue(), with_count, exists_where',
+        topics: ['dashboard.stats'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Pagination',
+        how: 'paginate + appends, cursor_paginate',
+        topics: ['tasks.index', 'inbox.scroll', 'admin.users'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'JSON & encrypted columns, enums',
+        how: 'Preferences (db::Json), webhook secret (Encrypted), TaskStatus (Enum)',
+        topics: ['layout.learning', 'projects.edit'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Search',
+        how: '#[model(searchable)] Task with weights & filterable attributes',
+        topics: ['tasks.index', 'search.index'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Migrations, factories, seeders',
+        how: 'Schema, states, realistic seed data',
+        topics: ['data.schema'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Cache & locks',
+        how: 'remember (stats), forget (debounced job), lock (exports)',
+        topics: ['dashboard.stats', 'projects.stats', 'projects.export'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Data',
+        feature: 'Storage',
+        how: 'Private attachments, public avatars, CSV exports',
+        topics: ['tasks.attachments', 'profile.update', 'projects.export'],
+    },
+    // Laravel: Async
+    {
+        side: 'Laravel',
+        category: 'Async',
+        feature: 'Events & model events',
+        how: 'Created/Updated/Deleted<Task>, TaskAssigned, TaskCompleted',
+        topics: ['projects.tasks', 'tasks.complete'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Async',
+        feature: 'Listeners (sync & queued)',
+        how: 'Activity log, broadcasts, notifications, webhooks',
+        topics: ['projects.new-task', 'tasks.complete'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Async',
+        feature: 'Queued jobs',
+        how: 'Queues, tries, backoff, timeout, failed() hooks',
+        topics: ['projects.export', 'tasks.complete'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Async',
+        feature: 'Debounced jobs & batches',
+        how: 'ForgetProjectStats debounce; due-reminder batch with callback',
+        topics: ['projects.stats', 'bg.batch'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Async',
+        feature: 'Durable workflows',
+        how: 'Onboarding (sleep), review (wait_for + resume + timeout)',
+        topics: ['tasks.review', 'auth.register'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Async',
+        feature: 'Scheduling',
+        how: 'Daily reminders, hourly overdue sweep, housekeeping',
+        topics: ['bg.schedule'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Async',
+        feature: 'Concurrency helpers',
+        how: 'task::try_join!, task::map',
+        topics: ['dashboard.stats', 'dashboard.insights'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Async',
+        feature: 'HTTP client',
+        how: 'Signed webhook delivery with timeout',
+        topics: ['tasks.complete'],
+    },
+    // Laravel: Messaging
+    {
+        side: 'Laravel',
+        category: 'Messaging',
+        feature: 'Mail',
+        how: 'Mailables + MiniJinja views + attachments',
+        topics: ['bg.mail', 'projects.export'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Messaging',
+        feature: 'Notifications',
+        how: 'Mail + custom Inbox channel, per-user channel selection',
+        topics: ['inbox.channel', 'projects.new-task'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Messaging',
+        feature: 'Broadcasting & Reverb',
+        how: 'Private channels, presence channel, client whispers',
+        topics: ['layout.unread', 'projects.presence', 'tasks.comments'],
+    },
+    // Laravel: Platform
+    {
+        side: 'Laravel',
+        category: 'Platform',
+        feature: 'Feature flags & lottery',
+        how: 'kanban_board (lottery), dashboard_insights, maintenance_banner',
+        topics: ['projects.board', 'dashboard.insights', 'admin.features'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Platform',
+        feature: 'Configuration sections',
+        how: 'Webhooks { timeout, user_agent } from .env',
+        topics: ['tasks.complete'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Platform',
+        feature: 'Service container',
+        how: 'PasswordRule instance, #[singleton] ApiTokens',
+        topics: ['app.bootstrap', 'profile.api'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Platform',
+        feature: 'Console commands',
+        how: 'tasks:overdue, users:promote, api-tokens:issue',
+        topics: ['bg.commands'],
+    },
+    {
+        side: 'Laravel',
+        category: 'Platform',
+        feature: 'Testing',
+        how: 'HTTP feature tests with fakes & Inertia assertions',
+        topics: ['data.tests'],
+    },
+    // Inertia
+    {
+        side: 'Inertia',
+        category: 'Pages',
+        feature: 'Default & persistent layouts',
+        how: 'App/guest layouts chosen in createInertiaApp; layout state survives navigation',
+        topics: ['app.bootstrap', 'layout.shared'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Pages',
+        feature: '<Link> & prefetch',
+        how: 'Every nav link prefetches on hover; method links for archive/complete',
+        topics: ['layout.nav', 'projects.archive'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Pages',
+        feature: 'Server-driven <head>',
+        how: 'serverHead: true swaps Rust-built titles/meta',
+        topics: ['public.head'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Pages',
+        feature: 'Error pages',
+        how: 'Error.tsx, Errors/ProjectArchived, Errors/TooManyAttempts',
+        topics: ['projects.edit'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Data',
+        feature: 'Shared data',
+        how: 'auth, features, status, unread, recent_projects',
+        topics: ['layout.shared'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Data',
+        feature: 'Flash data',
+        how: 'toast and one-time api_token',
+        topics: ['layout.flash', 'profile.api'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Data',
+        feature: 'Lazy & optional props',
+        how: 'tasks, comments, pulse (lazy); project activity (optional)',
+        topics: ['projects.tasks', 'projects.activity'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Data',
+        feature: 'Deferred props & groups',
+        how: 'Dashboard feed & insights (rescue), project stats',
+        topics: ['dashboard.activity', 'dashboard.insights', 'projects.stats'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Data',
+        feature: 'Once props',
+        how: 'Dashboard tips cached for a day',
+        topics: ['dashboard.tips'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Data',
+        feature: '<WhenVisible>',
+        how: 'Project activity loads on scroll',
+        topics: ['projects.activity'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Data',
+        feature: '<InfiniteScroll> & merge',
+        how: 'Inbox with cursor pagination',
+        topics: ['inbox.scroll'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Data',
+        feature: 'Polling',
+        how: 'Dashboard pulse every 5s, only: ["pulse"]',
+        topics: ['dashboard.pulse'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Data',
+        feature: 'Live props (real-time)',
+        how: 'Unread badge, project tasks/stats, board, comments',
+        topics: ['layout.unread', 'projects.tasks', 'tasks.comments'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Forms',
+        feature: '<Form> component',
+        how: 'Login, register, project, task, invite, comment, review, profile…',
+        topics: ['auth.login', 'projects.new-task'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Forms',
+        feature: 'useForm',
+        how: 'Inline task editor with dirty tracking & transform',
+        topics: ['tasks.edit'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Forms',
+        feature: 'Error bags',
+        how: 'Several forms per page without colliding errors',
+        topics: ['projects.new-task', 'profile.update'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Forms',
+        feature: 'File uploads & progress',
+        how: 'Attachments and avatars',
+        topics: ['tasks.attachments', 'profile.update'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Forms',
+        feature: 'Optimistic updates',
+        how: 'Board drag & drop, Learning-mode toggle',
+        topics: ['projects.board', 'layout.learning'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Visits',
+        feature: 'Manual visits & partial reloads',
+        how: 'Filters with router.get(preserveState, replace, only)',
+        topics: ['projects.index', 'tasks.index'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Visits',
+        feature: 'useRemember',
+        how: 'Search inputs survive back/forward',
+        topics: ['projects.index', 'search.index'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Visits',
+        feature: 'History encryption & clearing',
+        how: 'encrypt_history(true); logout calls clear_history',
+        topics: ['layout.shared', 'auth.login'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Visits',
+        feature: 'External redirects',
+        how: '/help uses inertia::location for a full-page visit',
+        topics: ['layout.nav'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Visits',
+        feature: 'Echo integration',
+        how: 'Presence avatars and typing whispers',
+        topics: ['projects.presence', 'tasks.comments'],
+    },
+];

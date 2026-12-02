@@ -1,0 +1,228 @@
+use app::jobs::ExportProject;
+use app::models::{MemberRole, Membership, Project, User};
+use app::notifications::TaskAssignedNotice;
+use laravel::model::{create, joined, update};
+use laravel::notification;
+use laravel::queue;
+use laravel::testing::prelude::*;
+
+async fn project_with(owner: &User, members: &[(&User, MemberRole)]) -> laravel::Result<Project> {
+    let project = create!(Project {
+        owner,
+        name: "Launch",
+        color: "rose",
+        description: "Ship it."
+    })
+    .await?;
+
+    project
+        .members()
+        .attach((
+            owner,
+            joined!(Membership {
+                role: MemberRole::Owner
+            }),
+        ))
+        .await?;
+
+    for (member, role) in members {
+        project
+            .members()
+            .attach((*member, joined!(Membership { role: *role })))
+            .await?;
+    }
+
+    Ok(project)
+}
+
+#[laravel::test]
+async fn guests_are_sent_to_the_login_page(app: Application) {
+    app.get("/dashboard").await.assert_redirect_to("/login");
+}
+
+#[laravel::test]
+async fn the_dashboard_defers_the_feed_and_insights(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.get("/dashboard")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .component("Dashboard")
+        .has("stats")
+        .has("tips")
+        .deferred("feed", &["activity"])
+        .deferred("insights", &["insights"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn creating_a_project_makes_you_its_owner(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.post("/projects")
+        .acting_as(&user)
+        .form([("name", "Rocket"), ("color", "violet"), ("description", "To the moon")])
+        .await
+        .assert_redirect();
+
+    let project = Project::first_where(Project::name.eq("Rocket"))
+        .await?
+        .expect("project was created");
+
+    assert!(project.slug.starts_with("rocket-"));
+    assert_eq!(project.role_of(&user).await?, Some(MemberRole::Owner));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn outsiders_get_a_404_instead_of_a_403(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let stranger = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+
+    app.get(format!("/projects/{}", project.slug))
+        .acting_as(&stranger)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_project_page_sends_live_tasks_and_deferred_stats(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+
+    app.get(format!("/projects/{}", project.slug))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .component("Projects/Show")
+        .equals("role", "owner")
+        .equals("can.manage", true)
+        .has("tasks")
+        .missing("activity")
+        .deferred("default", &["stats"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn task_errors_land_in_the_task_error_bag(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+    let url = format!("/projects/{}", project.slug);
+
+    app.post(format!("{url}/tasks"))
+        .acting_as(&owner)
+        .from(&url)
+        .form([("title", ""), ("priority", "high")])
+        .await
+        .assert_invalid_in("task", &["title"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn assigning_a_new_task_notifies_the_assignee(app: Application) -> laravel::Result<()> {
+    let notifications = notification::fake();
+    let owner = User::factory().create().await?;
+    let teammate = User::factory().create().await?;
+    let project = project_with(&owner, &[(&teammate, MemberRole::Editor)]).await?;
+
+    app.post(format!("/projects/{}/tasks", project.slug))
+        .acting_as(&owner)
+        .json(json!({ "title": "Write docs", "priority": "high", "assignee_id": teammate.id }))
+        .await
+        .assert_redirect();
+
+    app.assert_database_has("tasks", json!({ "title": "Write docs", "assignee_id": teammate.id }))
+        .await;
+    notifications.assert_sent_to::<TaskAssignedNotice>(&teammate);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn tasks_can_only_be_assigned_to_members(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let outsider = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+
+    app.post(format!("/projects/{}/tasks", project.slug))
+        .acting_as(&owner)
+        .json(json!({ "title": "Sneaky", "priority": "low", "assignee_id": outsider.id }))
+        .await
+        .assert_invalid_messages(&[("assignee_id", "project member")]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn viewers_cannot_add_tasks(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let viewer = User::factory().create().await?;
+    let project = project_with(&owner, &[(&viewer, MemberRole::Viewer)]).await?;
+
+    app.post(format!("/projects/{}/tasks", project.slug))
+        .acting_as(&viewer)
+        .json(json!({ "title": "Nope", "priority": "low" }))
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn archived_projects_answer_423(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let mut project = project_with(&owner, &[]).await?;
+
+    update!(project {
+        archived_at: laravel::now()
+    })
+    .await?;
+
+    app.put(format!("/projects/{}", project.slug))
+        .acting_as(&owner)
+        .json(json!({ "name": "Renamed", "color": "sky" }))
+        .await
+        .assert_status(423);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn inviting_requires_an_existing_account(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+    let url = format!("/projects/{}", project.slug);
+
+    app.post(format!("{url}/members"))
+        .acting_as(&owner)
+        .from(&url)
+        .form([("email", "nobody@example.com"), ("role", "editor")])
+        .await
+        .assert_invalid_in("invite", &["email"]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn exporting_queues_a_job_on_the_exports_queue(app: Application) -> laravel::Result<()> {
+    let queue = queue::fake();
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+
+    app.post(format!("/projects/{}/export", project.slug))
+        .acting_as(&owner)
+        .await
+        .assert_redirect();
+
+    queue.assert_pushed_where::<ExportProject>(|job| job.project_id == project.id && job.queue() == "exports");
+
+    Ok(())
+}

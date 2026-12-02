@@ -1,0 +1,9 @@
+{% extends "mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Review requested</h1>
+    <p>Hi {{ name }}, <strong>{{ task_title }}</strong> is waiting for your review. Approve it or request changes.</p>
+
+    {{ mail.button("Review the task", action_url) }}
+{% endblock %}

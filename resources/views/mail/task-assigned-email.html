@@ -1,0 +1,9 @@
+{% extends "mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>New task for you</h1>
+    <p>Hi {{ name }}, {{ assigner }} assigned you <strong>{{ task_title }}</strong> in {{ project_name }}.</p>
+
+    {{ mail.button("View the task", action_url) }}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Hi {{ name }}, ready to ship something?</h1>
+    <p>You haven't created a task yet. Here are three quick wins:</p>
+    <ol>
+        <li>Create a project and invite a teammate.</li>
+        <li>Add a task, assign it, and set a due date.</li>
+        <li>Move it to <strong>Review</strong> to start an approval workflow.</li>
+    </ol>
+
+    {{ mail.button("Create a project", action_url) }}
+{% endblock %}

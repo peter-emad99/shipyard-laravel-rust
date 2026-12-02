@@ -1,0 +1,15 @@
+{% extends "mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Due tomorrow</h1>
+    <p>Hi {{ name }}, these tasks are due tomorrow:</p>
+
+    {% call mail.panel() %}
+        {% for title in titles %}
+            • {{ title }}<br>
+        {% endfor %}
+    {% endcall %}
+
+    {{ mail.button("See my tasks", action_url) }}
+{% endblock %}

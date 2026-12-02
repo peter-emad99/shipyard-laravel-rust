@@ -1,0 +1,8 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block footer %}
+    {% call mail.footer() %}
+        Shipyard · a Laravel for Rust demo · <a href="{{ url('/profile') }}">Email preferences</a>
+    {% endcall %}
+{% endblock %}

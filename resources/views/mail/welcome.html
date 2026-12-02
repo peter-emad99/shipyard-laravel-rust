@@ -1,0 +1,14 @@
+{% extends "mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Welcome aboard, {{ name }}!</h1>
+    <p>Shipyard keeps your team's projects, tasks, and reviews in one place, and updates in real time.</p>
+
+    {% call mail.panel() %}
+        <strong>Tip:</strong> turn on <em>Learning mode</em> in the top bar to see which Laravel and Inertia
+        features power each part of the app.
+    {% endcall %}
+
+    {{ mail.button("Open your dashboard", action_url) }}
+{% endblock %}

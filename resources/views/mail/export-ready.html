@@ -1,0 +1,7 @@
+{% extends "mail.layout" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Your export is ready</h1>
+    <p>Hi {{ name }}, the CSV export of <strong>{{ project_name }}</strong> is attached to this email.</p>
+{% endblock %}
