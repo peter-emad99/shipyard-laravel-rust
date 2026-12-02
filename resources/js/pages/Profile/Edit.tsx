@@ -1,4 +1,4 @@
-import { Form, Link, useForm, usePage } from '@inertiajs/react';
+import { Form, Link, useForm, usePage, WhenMounted } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
 
 import { Avatar } from '@/components/Avatar';
@@ -246,7 +246,6 @@ function PreferencesForm({ preferences }: { preferences: Preferences }) {
 function ApiToken({ hasToken }: { hasToken: boolean }) {
     const { flash } = usePage();
     const token = typeof flash.api_token === 'string' ? flash.api_token : null;
-    const origin = typeof window === 'undefined' ? 'http://localhost:8000' : window.location.origin;
 
     return (
         <div className="grid gap-4">
@@ -261,7 +260,8 @@ function ApiToken({ hasToken }: { hasToken: boolean }) {
                         {token}
                     </code>
                     <code className="rounded bg-zinc-900 px-2 py-1.5 font-mono text-[11px] break-all text-zinc-100">
-                        curl -H "Authorization: Bearer {token}" {origin}/api/tasks
+                        curl -H "Authorization: Bearer {token}"{' '}
+                        <WhenMounted>{() => window.location.origin}</WhenMounted>/api/tasks
                     </code>
                 </div>
             )}

@@ -28,13 +28,21 @@ export function ActivityFeed({ entries }: { entries: ActivityEntry[] }) {
     );
 }
 
-export function FeedSkeleton() {
+/** Rows match a loaded entry's height (name line + time line) so the feed doesn't jump when it fills in. */
+export function FeedSkeleton({ rows = 5 }: { rows?: number }) {
     return (
         <div className="grid gap-3">
-            {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="flex items-center gap-3">
-                    <Skeleton className="size-7 rounded-full" />
-                    <Skeleton className="h-4 flex-1" />
+            {Array.from({ length: rows }, (_, i) => (
+                <div key={i} className="flex items-start gap-3">
+                    <Skeleton className="size-7 shrink-0 rounded-full" />
+                    <div className="grid flex-1">
+                        <div className="flex h-5 items-center">
+                            <Skeleton className="h-3.5 w-4/5" />
+                        </div>
+                        <div className="flex h-4 items-center">
+                            <Skeleton className="h-3 w-16" />
+                        </div>
+                    </div>
                 </div>
             ))}
         </div>

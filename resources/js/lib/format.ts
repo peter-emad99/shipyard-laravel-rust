@@ -49,10 +49,14 @@ export const colorBar: Record<ProjectColor, string> = {
     violet: 'from-violet-500 to-violet-400',
 };
 
+/** For calendar dates (`2026-12-02`). A fixed locale keeps the SSR output and the hydrated output identical; use `<LocalTime>` for timestamps. */
 export function formatDate(value: string | null): string {
     if (!value) return '—';
-    const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
-    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return new Date(`${value.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+    });
 }
 
 export function isOverdue(due: string | null, completed: string | null): boolean {

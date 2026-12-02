@@ -52,6 +52,62 @@ export const topics: Topic[] = [
         ],
     },
     {
+        id: 'app.ssr',
+        title: 'Server-side rendering and <WhenMounted>',
+        area: 'App shell',
+        summary:
+            "With `INERTIA_SSR=true`, the first request for any page comes back as finished HTML, rendered by `node bootstrap/ssr/app.js` (or by Vite while `npm run dev` runs). React then *hydrates* that HTML: it attaches to the existing markup instead of drawing the page again. Hydration fails if the browser renders different markup from the server, so anything only the browser knows (the WebSocket presence list, the viewer's time zone, `window.location`) goes inside `<WhenMounted>`. On the server and during hydration it shows the `fallback`, then swaps in the browser-only content once the page is mounted. If the SSR server is down, Laravel falls back to rendering in the browser.",
+        laravel: ['INERTIA_SSR', 'SSR fallback'],
+        inertia: ['Server-side rendering', 'Hydration', '<WhenMounted>'],
+        docs: [
+            rust('inertia', 'server-side-rendering'),
+            inertia('advanced/server-side-rendering', 'server-side rendering'),
+        ],
+        refs: [
+            { path: '.env.example', anchor: 'INERTIA_SSR=true', note: 'One switch turns SSR on.' },
+            {
+                path: 'resources/js/components/LocalTime.tsx',
+                anchor: 'export function LocalTime',
+                note: 'Server renders UTC; the browser swaps in local time after hydration.',
+            },
+            {
+                path: 'resources/js/components/Viewers.tsx',
+                anchor: '<WhenMounted fallback=',
+                lines: 3,
+                note: 'The socket only exists in the browser, so SSR renders just you.',
+            },
+        ],
+    },
+    {
+        id: 'app.transitions',
+        title: 'View transitions between pages',
+        area: 'App shell',
+        summary:
+            "Every full page-to-page visit animates with the browser's View Transitions API. `defaults.visitOptions` turns `viewTransition` on for plain GET navigations and leaves it off for partial reloads, polls, filters and form posts, which update in place. CSS names only `<main>` as the animated area, so the sidebar stays still, and `prefers-reduced-motion` switches the animation off.",
+        laravel: [],
+        inertia: ['viewTransition', 'defaults.visitOptions'],
+        docs: [inertia('the-basics/view-transitions', 'view transitions')],
+        refs: [
+            { path: 'resources/js/app.tsx', anchor: 'visitOptions: (_href, options)', lines: 4 },
+            { path: 'resources/js/app.tsx', anchor: 'function isPageNavigation' },
+        ],
+    },
+    {
+        id: 'app.stability',
+        title: 'No layout shift: skeletons, gutters and the theme',
+        area: 'App shell',
+        summary:
+            'Deferred and lazy props arrive after the page is drawn, so each placeholder uses the same box sizes as the content it stands in for and nothing below it moves when the data lands. The presence row has a fixed height. `scrollbar-gutter: stable` stops pages from sliding sideways when a scrollbar appears, and an inline script in the root view applies the dark theme before the first paint.',
+        laravel: ['Root view'],
+        inertia: ['<Deferred> fallback', '<WhenVisible> fallback'],
+        docs: [rust('inertia', 'the-root-view'), inertia('data-props/deferred-props', 'deferred props')],
+        refs: [
+            { path: 'resources/js/pages/Projects/Show.tsx', anchor: 'function StatsSkeleton' },
+            { path: 'resources/js/components/ActivityFeed.tsx', anchor: 'export function FeedSkeleton' },
+            { path: 'resources/views/app.html', anchor: '<script>', lines: 8 },
+        ],
+    },
+    {
         id: 'layout.shared',
         title: 'Shared props: the signed-in user on every page',
         area: 'App shell',
@@ -835,7 +891,20 @@ export const topics: Topic[] = [
         laravel: ['#[laravel::test]', 'Fakes', 'Inertia assertions'],
         inertia: ['Testing pages'],
         docs: [rust('testing'), rust('inertia', 'testing-pages')],
-        refs: [{ path: 'tests/projects.rs', anchor: '#[laravel::test]', lines: 30 }],
+        refs: [
+            { path: 'tests/projects.rs', anchor: '#[laravel::test]', lines: 30 },
+            {
+                path: 'tests/workflows.rs',
+                anchor: 'async fn an_unanswered_review_reminds_the_assignee',
+                note: 'A durable workflow: travel past the timeout, then advance the run.',
+            },
+            {
+                path: 'tests/jobs.rs',
+                anchor: 'async fn due_reminders_batch_one_job_per_assignee',
+                note: 'A job run directly, with the queue faked to inspect the batch it dispatches.',
+            },
+            { path: 'tests/console.rs', anchor: 'async fn overdue_tasks_are_listed', note: 'A console command.' },
+        ],
     },
 ];
 
@@ -1156,7 +1225,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Platform',
         feature: 'Testing',
-        how: 'HTTP feature tests with fakes & Inertia assertions',
+        how: 'HTTP feature tests with fakes & Inertia assertions; workflows, jobs and commands tested directly',
         topics: ['data.tests'],
     },
     // Inertia
@@ -1187,6 +1256,13 @@ export const featureMatrix: FeatureRow[] = [
         feature: 'Error pages',
         how: 'Error.tsx, Errors/ProjectArchived, Errors/TooManyAttempts',
         topics: ['projects.edit'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Pages',
+        feature: 'Server-side rendering & <WhenMounted>',
+        how: 'Every first load is server-rendered; presence, local times and window.location render after hydration',
+        topics: ['app.ssr', 'app.stability'],
     },
     {
         side: 'Inertia',
@@ -1320,5 +1396,12 @@ export const featureMatrix: FeatureRow[] = [
         feature: 'Echo integration',
         how: 'Presence avatars and typing whispers',
         topics: ['projects.presence', 'tasks.comments'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Visits',
+        feature: 'View transitions',
+        how: 'Page navigations cross-fade the content area; partial reloads and posts skip it',
+        topics: ['app.transitions'],
     },
 ];

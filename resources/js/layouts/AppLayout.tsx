@@ -154,7 +154,9 @@ function Shell({ children }: { children: ReactNode }) {
 
                 <div className="min-w-0 flex-1">
                     <MobileNav />
-                    <main className="grid gap-6 pb-16">{children}</main>
+                    <main data-page-content className="grid gap-6 pb-16">
+                        {children}
+                    </main>
                 </div>
             </div>
 
@@ -329,6 +331,11 @@ function useTheme(theme: string) {
             document.documentElement.classList.toggle('dark', dark);
         };
         apply();
+        try {
+            localStorage.setItem('shipyard.theme', theme);
+        } catch {
+            // Without storage the inline script in app.html falls back to the system theme.
+        }
         media.addEventListener('change', apply);
         return () => media.removeEventListener('change', apply);
     }, [theme]);

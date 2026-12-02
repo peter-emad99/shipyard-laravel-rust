@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+/* Served from our own origin with the CSS bundle: no third-party round trip before text settles. */
+@import '@fontsource-variable/instrument-sans';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -11,9 +13,8 @@
 
 @theme inline {
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
 
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
@@ -129,7 +130,45 @@
     * {
         @apply border-border outline-ring/50;
     }
+    /* Reserve the scrollbar's space so short and long pages line up and switching between them doesn't nudge the layout sideways. */
+    html {
+        scrollbar-gutter: stable;
+    }
     body {
         @apply bg-background text-foreground;
+    }
+}
+
+/* Page navigations: only the content area animates; the sidebar stays put. */
+main[data-page-content] {
+    view-transition-name: page;
+}
+
+::view-transition-old(page) {
+    animation: 90ms ease-in both page-out;
+}
+
+::view-transition-new(page) {
+    animation: 160ms ease-out both page-in;
+}
+
+@keyframes page-out {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes page-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
     }
 }

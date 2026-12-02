@@ -1,6 +1,7 @@
 import { InfiniteScroll, Link, usePage } from '@inertiajs/react';
 import { Bell, CheckCheck } from 'lucide-react';
 
+import { LocalTime } from '@/components/LocalTime';
 import { PageHeader } from '@/components/PageHeader';
 import { Explain } from '@/learn/Explain';
 import type { CursorPaginator, InboxItem } from '@/types';
@@ -65,7 +66,7 @@ export default function Index({ items }: { items: CursorPaginator<InboxItem> }) 
                                             <p className="text-sm font-medium">{item.title}</p>
                                             <p className="text-sm text-muted-foreground">{item.body}</p>
                                             <p className="mt-1 text-xs text-muted-foreground">
-                                                {new Date(item.created_at).toLocaleString()}
+                                                <LocalTime value={item.created_at} />
                                             </p>
                                         </div>
                                         {item.url && (

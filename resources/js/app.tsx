@@ -29,9 +29,27 @@ void createInertiaApp({
     },
     defaults: {
         prefetch: { cacheFor: '30s', hoverDelay: 75 },
+        // Full page-to-page navigations animate with the View Transitions API (see `main` in app.css).
+        // Partial reloads, polls, filters and form posts update in place, so they skip it.
+        visitOptions: (_href, options) => ({
+            ...options,
+            viewTransition: options.viewTransition ?? isPageNavigation(options),
+        }),
     },
     ...(realtime ? { live: echo() } : {}),
 });
+
+type VisitOptions = NonNullable<Parameters<typeof router.visit>[1]>;
+
+function isPageNavigation(options: VisitOptions): boolean {
+    return (
+        (options.method ?? 'get') === 'get' &&
+        !options.async &&
+        !options.preserveState &&
+        !options.only?.length &&
+        !options.except?.length
+    );
+}
 
 if (import.meta.env.DEV && typeof document !== 'undefined') {
     document.addEventListener('laravel:restarted', (event) => {

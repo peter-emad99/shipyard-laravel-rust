@@ -4,13 +4,14 @@ import { CheckCircle2, Download, Paperclip, RotateCcw, Trash2 } from 'lucide-rea
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Avatar } from '@/components/Avatar';
+import { LocalTime } from '@/components/LocalTime';
 import { Field, Select, Textarea } from '@/components/Field';
 import { Panel } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/TaskBadges';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Explain } from '@/learn/Explain';
-import { colorDot, formatBytes, formatDate, priorities, statuses } from '@/lib/format';
+import { colorDot, formatBytes, priorities, statuses } from '@/lib/format';
 import type { Priority, Task, TaskStatus, UserSummary } from '@/types';
 import { cn } from 'cn';
 
@@ -57,7 +58,7 @@ export default function Show({ task, can, members, review_pending, me, comments 
                     <StatusBadge status={task.status} />
                 </div>
                 <p className="text-xs text-muted-foreground">
-                    Created by {task.creator?.name} · updated {formatDate(task.updated_at)}
+                    Created by {task.creator?.name} · updated <LocalTime value={task.updated_at} format="date" />
                 </p>
             </div>
 

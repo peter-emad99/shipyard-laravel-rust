@@ -11,6 +11,7 @@ x-shipyard: &shipyard
         # Debug mode also enables the mail previews that Learning mode links to.
         APP_DEBUG: 'true'
         APP_URL: http://localhost:8000
+        INERTIA_SSR: 'true'
         LOG_CHANNEL: stderr
         LOG_LEVEL: info
         DB_CONNECTION: sqlite
@@ -41,6 +42,19 @@ services:
             interval: 3s
             timeout: 3s
             retries: 40
+
+    ssr:
+        build:
+            context: .
+            target: ssr
+        image: shipyard-ssr
+        restart: unless-stopped
+        init: true
+        # Shares the app container's network, so the app reaches it on 127.0.0.1:13714.
+        # If it's down, the app falls back to rendering in the browser.
+        network_mode: service:app
+        depends_on:
+            - app
 
     queue:
         <<: *shipyard

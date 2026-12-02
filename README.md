@@ -12,7 +12,7 @@ docker compose up --build
 
 The first build compiles the Rust binary in release mode, so it takes a few minutes. After that, open http://localhost:8000 and log in as `test@example.com` / `password`.
 
-Compose starts four containers from one image, sharing a SQLite database in a volume:
+Compose starts five containers, sharing a SQLite database in a volume:
 
 | Service     | Runs                         | Port |
 |-------------|------------------------------|------|
@@ -20,6 +20,7 @@ Compose starts four containers from one image, sharing a SQLite database in a vo
 | `queue`     | `queue:work`                 |      |
 | `scheduler` | `schedule:work`              |      |
 | `reverb`    | `reverb:start` (WebSockets)  | 8080 |
+| `ssr`       | `node bootstrap/ssr/app.js`: renders each page's first HTML on the server (Inertia SSR) |      |
 
 To see real-time updates, open the same project in a normal window and a private window, logged in as different users. Run console commands with `docker compose exec app laravel-rust <command>` (for example `tasks:overdue`). Sent mail is written to the log: `docker compose logs -f queue`. Start over with a fresh database: `docker compose down -v`.
 
@@ -62,6 +63,8 @@ That one command starts five processes and restarts the Rust ones when you edit 
 | `vite`     | frontend hot reload                      |
 
 Open http://localhost:8000 and log in as `test@example.com` / `password` (admin). `abigail@example.com` and `james@example.com` use the same password.
+
+Pages are server-side rendered (`INERTIA_SSR=true`): while `npm run dev` is running, Vite renders them. To try a production build locally, run `npm run build:ssr` and start `node bootstrap/ssr/app.js` next to the app. If the SSR server isn't running, pages simply render in the browser instead.
 
 ### 4. Try it
 

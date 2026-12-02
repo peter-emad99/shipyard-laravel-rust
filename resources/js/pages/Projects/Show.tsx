@@ -165,15 +165,7 @@ export default function Show({ project, role, can, members, filters, tasks, stat
                 <div className="grid content-start gap-6">
                     <Explain id="projects.stats">
                         <Panel title="Progress">
-                            <Deferred
-                                data="stats"
-                                fallback={
-                                    <div className="grid gap-2">
-                                        <Skeleton className="h-8" />
-                                        <Skeleton />
-                                    </div>
-                                }
-                            >
+                            <Deferred data="stats" fallback={<StatsSkeleton />}>
                                 {stats && (
                                     <div className="grid gap-3">
                                         <div className="flex items-end justify-between">
@@ -292,6 +284,31 @@ export default function Show({ project, role, can, members, filters, tasks, stat
                 </div>
             </div>
         </>
+    );
+}
+
+/** Same box sizes as the loaded stats, so the panels below don't move when they arrive. */
+function StatsSkeleton() {
+    return (
+        <div className="grid gap-3">
+            <div className="flex items-end justify-between">
+                <Skeleton className="h-9 w-20" />
+                <Skeleton className="h-4 w-28" />
+            </div>
+            <Skeleton className="h-2 w-full rounded-full" />
+            <div className="grid grid-cols-3 justify-items-center gap-x-4">
+                {[0, 1, 2].map((i) => (
+                    <div key={i} className="grid justify-items-center">
+                        <div className="flex h-7 items-center">
+                            <Skeleton className="h-5 w-8" />
+                        </div>
+                        <div className="flex h-4 items-center">
+                            <Skeleton className="h-3 w-12" />
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </div>
     );
 }
 

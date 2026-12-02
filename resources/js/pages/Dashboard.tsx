@@ -128,13 +128,7 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
                             {features.dashboard_insights === true ? (
                                 <Deferred
                                     data="insights"
-                                    fallback={
-                                        <div className="grid gap-2">
-                                            <Skeleton />
-                                            <Skeleton />
-                                            <Skeleton />
-                                        </div>
-                                    }
+                                    fallback={<InsightsSkeleton />}
                                     rescue={
                                         <p className="text-sm text-destructive">
                                             Insights failed to load, but the rest of the page is fine.
@@ -225,6 +219,32 @@ function PulseValue({ label, value }: { label: string; value: string | number })
         <div className="rounded-lg bg-muted/60 p-2">
             <dd className="font-mono text-sm font-semibold tabular-nums">{value}</dd>
             <dt className="text-[10px] text-muted-foreground">{label}</dt>
+        </div>
+    );
+}
+
+/** Mirrors the Insights layout box for box, so the column doesn't grow when the data lands. */
+function InsightsSkeleton() {
+    return (
+        <div className="grid gap-4">
+            <Skeleton className="h-3 w-full rounded-full" />
+            <div className="grid grid-cols-2 gap-1">
+                {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="flex h-4 items-center">
+                        <Skeleton className="h-3 w-3/4" />
+                    </div>
+                ))}
+            </div>
+            <div className="grid gap-1">
+                <div className="flex h-4 items-center">
+                    <Skeleton className="h-3 w-28" />
+                </div>
+                {[0, 1, 2].map((i) => (
+                    <div key={i} className="flex h-5 items-center">
+                        <Skeleton className="h-3.5 w-full" />
+                    </div>
+                ))}
+            </div>
         </div>
     );
 }
