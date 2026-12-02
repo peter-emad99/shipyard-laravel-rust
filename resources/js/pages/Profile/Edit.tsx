@@ -4,6 +4,7 @@ import { KeyRound } from 'lucide-react';
 import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Field } from '@/components/Field';
+import { SubmitButton, UploadProgress } from '@/components/FormParts';
 import { OptionSelect } from '@/components/OptionSelect';
 import { PageHeader, Panel } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -44,14 +45,17 @@ export default function Edit({ profile, has_api_token, must_verify, preferences 
                             action="/profile"
                             method="post"
                             errorBag="profile"
-                            options={{ preserveScroll: true }}
+                            disableWhileProcessing
+                            // Leaving the page stops the upload.
+                            cancelOnUnmount
+                            options={{ async: true, preserveScroll: true }}
                             transform={(data) => {
                                 const { avatar, ...rest } = data;
                                 return avatar instanceof File && avatar.size > 0 ? { ...rest, avatar } : rest;
                             }}
                             className="grid gap-4"
                         >
-                            {({ errors, processing, progress }) => (
+                            {({ errors }) => (
                                 <>
                                     <div className="flex items-center gap-4">
                                         <Avatar user={profile} className="size-14 text-base" />
@@ -64,7 +68,7 @@ export default function Edit({ profile, has_api_token, must_verify, preferences 
                                             <Input type="file" name="avatar" accept="image/*" className="text-xs" />
                                         </Field>
                                     </div>
-                                    {progress && <progress value={progress.percentage} max={100} className="w-full" />}
+                                    <UploadProgress />
                                     <Field label="Name" error={errors.name}>
                                         <Input name="name" defaultValue={profile.name} />
                                     </Field>
@@ -75,9 +79,7 @@ export default function Edit({ profile, has_api_token, must_verify, preferences 
                                     >
                                         <Input type="email" name="email" defaultValue={profile.email} />
                                     </Field>
-                                    <Button type="submit" disabled={processing} className="justify-self-start">
-                                        Save profile
-                                    </Button>
+                                    <SubmitButton className="justify-self-start">Save profile</SubmitButton>
                                 </>
                             )}
                         </Form>
@@ -96,12 +98,13 @@ export default function Edit({ profile, has_api_token, must_verify, preferences 
                             action="/password"
                             method="put"
                             errorBag="password"
+                            disableWhileProcessing
                             resetOnSuccess
                             resetOnError
                             options={{ preserveScroll: true }}
                             className="grid gap-4"
                         >
-                            {({ errors, processing }) => (
+                            {({ errors }) => (
                                 <>
                                     <Field label="Current password" error={errors.current_password}>
                                         <Input
@@ -120,9 +123,7 @@ export default function Edit({ profile, has_api_token, must_verify, preferences 
                                             autoComplete="new-password"
                                         />
                                     </Field>
-                                    <Button type="submit" disabled={processing} className="justify-self-start">
-                                        Update password
-                                    </Button>
+                                    <SubmitButton className="justify-self-start">Update password</SubmitButton>
                                 </>
                             )}
                         </Form>
@@ -145,7 +146,7 @@ export default function Edit({ profile, has_api_token, must_verify, preferences 
                             options={{ preserveScroll: true }}
                             className="grid gap-4"
                         >
-                            {({ errors, processing }) => (
+                            {({ errors }) => (
                                 <>
                                     <p className="text-sm text-muted-foreground">
                                         Log out everywhere else. Confirm with your password.
@@ -153,14 +154,9 @@ export default function Edit({ profile, has_api_token, must_verify, preferences 
                                     <Field label="Password" error={errors.password}>
                                         <Input type="password" name="password" />
                                     </Field>
-                                    <Button
-                                        type="submit"
-                                        variant="outline"
-                                        disabled={processing}
-                                        className="justify-self-start"
-                                    >
+                                    <SubmitButton variant="outline" className="justify-self-start">
                                         Log out other sessions
-                                    </Button>
+                                    </SubmitButton>
                                 </>
                             )}
                         </Form>

@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
 import { Avatar } from '@/components/Avatar';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { SubmitButton } from '@/components/FormParts';
 import { OptionSelect } from '@/components/OptionSelect';
 import { Panel, Skeleton } from '@/components/PageHeader';
 import { PageLink } from '@/components/PageLink';
@@ -236,11 +237,12 @@ export default function Show({ view, project, role, can, members, filters, tasks
                                 action={`${base}/members`}
                                 method="post"
                                 errorBag="invite"
+                                disableWhileProcessing
                                 resetOnSuccess
                                 options={{ async: true, only: ['members'], preserveScroll: true }}
                                 className="mt-4 grid gap-2 border-t pt-4"
                             >
-                                {({ errors, processing }) => (
+                                {({ errors }) => (
                                     <>
                                         <div className="flex gap-2">
                                             <Input
@@ -264,9 +266,9 @@ export default function Show({ view, project, role, can, members, filters, tasks
                                         {(errors.email || errors.role) && (
                                             <p className="text-xs text-destructive">{errors.email ?? errors.role}</p>
                                         )}
-                                        <Button type="submit" size="sm" variant="outline" disabled={processing}>
+                                        <SubmitButton size="sm" variant="outline">
                                             Invite
-                                        </Button>
+                                        </SubmitButton>
                                     </>
                                 )}
                             </Form>

@@ -713,6 +713,22 @@ export const topics: Topic[] = [
         refs: [{ path: 'resources/js/components/tasks/TaskTable.tsx', anchor: 'function InlineNewTask(' }],
     },
     {
+        id: 'ui.form-parts',
+        title: 'Form parts that read their form',
+        area: 'Interface',
+        page: '/profile',
+        summary:
+            '`useFormContext` gives a component inside `<Form>` the form’s state, so a submit button or a progress bar needs no props. `disableWhileProcessing` makes the whole form inert while it saves. An upload is async and carries on when you open another page, so the task’s upload form has a Cancel button, and the profile form uses `cancelOnUnmount` to stop when you leave.',
+        laravel: [],
+        inertia: ['useFormContext', 'disableWhileProcessing', 'cancelOnUnmount', 'cancel()'],
+        docs: [inertia('the-basics/forms', 'forms'), inertia('the-basics/file-uploads', 'file uploads')],
+        refs: [
+            { path: 'resources/js/components/FormParts.tsx', anchor: 'export function SubmitButton(' },
+            { path: 'resources/js/components/FormParts.tsx', anchor: 'export function UploadProgress(' },
+            { path: 'resources/js/pages/Profile/Edit.tsx', anchor: 'disableWhileProcessing', lines: 4 },
+        ],
+    },
+    {
         id: 'ui.views',
         title: 'List and board: one page, two views',
         area: 'Interface',
@@ -1676,8 +1692,8 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Inertia',
         category: 'Forms',
         feature: '<Form> component',
-        how: 'Login, register, project, task, invite, comment, review, profile…',
-        topics: ['auth.login', 'projects.new-task'],
+        how: 'Login, register, invite, review, upload and profile forms; useFormContext parts',
+        topics: ['auth.login', 'ui.form-parts'],
     },
     {
         side: 'Inertia',
@@ -1697,8 +1713,8 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Inertia',
         category: 'Forms',
         feature: 'File uploads & progress',
-        how: 'Attachments and avatars',
-        topics: ['tasks.attachments', 'profile.update'],
+        how: 'Attachments (with Cancel) and avatars',
+        topics: ['tasks.attachments', 'profile.update', 'ui.form-parts'],
     },
     {
         side: 'Inertia',

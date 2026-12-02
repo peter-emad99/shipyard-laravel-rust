@@ -377,6 +377,7 @@ export const scopes: Scope[] = [
             'ui.optimistic',
             'ui.async',
             'ui.inline-add',
+            'ui.form-parts',
             'ui.views',
             'projects.create',
             'projects.new-task',

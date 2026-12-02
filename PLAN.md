@@ -16,7 +16,7 @@ Each step is built, tested, added to the Learning hub, then committed and pushed
 
 1. [x] **Comments**: merge props with `match_on` and "Load more" (`reset`), and live comments with `appendToProp`
 2. [x] **Prefetching**: `cacheTags` / `invalidateCacheTags` instead of clearing everything, `usePrefetch`, instant visits from task rows
-3. [ ] **Forms**: `useFormContext`, `disableWhileProcessing`, `cancelOnUnmount`, cancelling an upload
+3. [x] **Forms**: `useFormContext`, `disableWhileProcessing`, `cancelOnUnmount`, cancelling an upload
 4. [ ] **Requests**: `useHttp` assignee picker, `router.flash`, `router.push`, `onNetworkError` offline message
 5. [ ] **Live values**: `broadcast_props`, with `useProp` / `replaceProp` on the client
 6. [ ] **Page details**: layout props, scroll regions, `preserveErrors`, `head-key`
@@ -38,4 +38,4 @@ Each step is built, tested, added to the Learning hub, then committed and pushed
 
 1. [ ] Install Go 1.27 (1.26.5 is installed). Laravel for Go is in beta.
 2. [x] Reuse the React pages; port the backend one area at a time with its tests
-3. [ ] Replace `resources/js/learn/language.ts`, lessons, and code references with Go ones
+3. [x] Replace `resources/js/learn/language.ts`, lessons, and code references with Go ones

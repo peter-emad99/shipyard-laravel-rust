@@ -9,6 +9,7 @@ import { LocalTime } from '@/components/LocalTime';
 import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Field } from '@/components/Field';
+import { SubmitButton, UploadProgress } from '@/components/FormParts';
 import { cacheTag } from '@/components/PageLink';
 import { Panel, Skeleton } from '@/components/PageHeader';
 import { StatusBadge } from '@/components/TaskBadges';
@@ -16,7 +17,6 @@ import { TaskFields } from '@/components/tasks/TaskFields';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Progress } from '@/components/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { useLiveEvent } from '@/hooks/useLiveEvent';
@@ -472,10 +472,11 @@ function ReviewPanel({ task, pending, canReview }: { task: Task; pending: boolea
             action={`/tasks/${task.id}/review`}
             method="post"
             errorBag="review"
+            disableWhileProcessing
             options={{ async: true, only: ['task', 'activity', 'review_pending'], preserveScroll: true }}
             className="grid gap-3"
         >
-            {({ errors, processing }) => (
+            {({ errors }) => (
                 <>
                     <p className="text-sm">
                         ⏳ The review workflow is suspended, waiting for <strong>your</strong> decision.
@@ -494,9 +495,7 @@ function ReviewPanel({ task, pending, canReview }: { task: Task; pending: boolea
                         <Textarea name="note" className="min-h-16" />
                     </Field>
                     {errors.decision && <p className="text-xs text-destructive">{errors.decision}</p>}
-                    <Button type="submit" disabled={processing}>
-                        Resume workflow with decision
-                    </Button>
+                    <SubmitButton>Resume workflow with decision</SubmitButton>
                 </>
             )}
         </Form>
@@ -564,20 +563,14 @@ function Attachments({ task, canUpload }: { task: Task; canUpload: boolean }) {
                     options={{ async: true, only: ['task'], preserveScroll: true }}
                     className="grid gap-2 border-t pt-3"
                 >
-                    {({ errors, processing, progress }) => (
+                    {({ errors }) => (
                         <>
                             <Input type="file" name="file" className="text-xs" />
                             {errors.file && <p className="text-xs text-destructive">{errors.file}</p>}
-                            {progress && (
-                                <Progress
-                                    value={progress.percentage ?? 0}
-                                    aria-label="Upload progress"
-                                    className="h-1.5"
-                                />
-                            )}
-                            <Button type="submit" size="sm" variant="outline" disabled={processing}>
+                            <UploadProgress canCancel />
+                            <SubmitButton size="sm" variant="outline">
                                 Upload
-                            </Button>
+                            </SubmitButton>
                         </>
                     )}
                 </Form>
