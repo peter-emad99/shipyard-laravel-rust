@@ -422,6 +422,7 @@ export const scopes: Scope[] = [
             'layout.nav',
             'ui.views',
             'projects.index',
+            'ui.page-details',
         ],
         features: [
             '<Link> & prefetch',
@@ -433,6 +434,7 @@ export const scopes: Scope[] = [
             'History encryption & clearing',
             'External redirects',
             'View transitions',
+            'Layout props, scroll regions & preserveErrors',
         ],
     },
     {

@@ -755,6 +755,27 @@ export const topics: Topic[] = [
         ],
     },
     {
+        id: 'ui.page-details',
+        title: 'Layout props, scroll regions and head keys',
+        area: 'Interface',
+        page: '/projects',
+        summary:
+            'A page can hand values to its persistent layout: every page inside a project sets `layout = ({ project }) => ({ project: project.slug })`, and the sidebar marks that project. The activity feed is a `scroll-region`, so Back restores how far you had scrolled in it. Tags with the same `head-key` replace each other: the project page swaps the layout’s `theme-color` for its own. “Load earlier” comments uses `preserveErrors`, or the reload would clear the message of a form that failed.',
+        laravel: [],
+        inertia: ['Layout props', 'scroll-region', 'head-key', 'preserveErrors'],
+        docs: [
+            inertia('the-basics/layouts', 'layouts'),
+            inertia('advanced/scroll-management', 'scroll management'),
+            inertia('the-basics/title-and-meta', 'title and meta'),
+        ],
+        refs: [
+            { path: 'resources/js/layouts/AppLayout.tsx', anchor: 'export default function AppLayout(' },
+            { path: 'resources/js/pages/Projects/Show.tsx', anchor: 'Show.layout =', lines: 1 },
+            { path: 'resources/js/pages/Projects/Show.tsx', anchor: 'scroll-region=""', lines: 2 },
+            { path: 'resources/js/pages/Tasks/Show.tsx', anchor: 'preserveErrors: true', lines: 1 },
+        ],
+    },
+    {
         id: 'ui.views',
         title: 'List and board: one page, two views',
         area: 'Interface',
@@ -1811,5 +1832,12 @@ export const featureMatrix: FeatureRow[] = [
         feature: 'View transitions',
         how: 'Page navigations cross-fade the content area; partial reloads and posts skip it',
         topics: ['app.transitions'],
+    },
+    {
+        side: 'Inertia',
+        category: 'Navigation',
+        feature: 'Layout props, scroll regions & preserveErrors',
+        how: 'Project marked in the sidebar, feed scroll restored on Back, reloads that keep form errors',
+        topics: ['ui.page-details'],
     },
 ];

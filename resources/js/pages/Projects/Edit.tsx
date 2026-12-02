@@ -92,3 +92,5 @@ export default function Edit({ project, has_secret }: { project: Project; has_se
         </>
     );
 }
+
+Edit.layout = ({ project }: { project: Project }) => ({ project: project.slug });

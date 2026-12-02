@@ -19,7 +19,7 @@ Each step is built, tested, added to the Learning hub, then committed and pushed
 3. [x] **Forms**: `useFormContext`, `disableWhileProcessing`, `cancelOnUnmount`, cancelling an upload
 4. [x] **Requests**: `useHttp` assignee picker, `router.flash`, `router.push`, `onNetworkError` offline message
 5. [x] **Live values**: `broadcast_props`, with `useProp` / `replaceProp` on the client
-6. [ ] **Page details**: layout props, scroll regions, `preserveErrors`, `head-key`
+6. [x] **Page details**: layout props, scroll regions, `preserveErrors`, `head-key`
 7. [ ] **Validation**: a custom rule; nested objects and lists (task checklist)
 8. [ ] **Queues**: a job chain and job middleware
 9. [ ] **Workflows**: parallel steps, an inbox for several reviewers, resume and webhook URLs

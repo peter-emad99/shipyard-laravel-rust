@@ -165,6 +165,8 @@ export default function Show({ task, can, members, review_pending, me, comments,
     );
 }
 
+Show.layout = ({ task }: Props) => ({ project: task.project?.slug });
+
 /** The task's own channel says when someone deletes it, so nobody keeps editing a missing task. */
 function LeaveWhenDeleted({ task, me }: { task: Task; me: UserSummary }) {
     useLiveEvent<{ actor_id: number | null; actor: string | null }>(`tasks.${task.id}`, 'TaskDeleted', (event) => {
@@ -265,6 +267,8 @@ function Comments({ task, comments, total, me }: { task: Task; comments: Comment
             only: ['comments'],
             data: { before: oldest?.id },
             preserveUrl: true,
+            // Keeps the messages of a form that failed, such as a rejected upload.
+            preserveErrors: true,
             onStart: () => setLoading(true),
             onFinish: () => setLoading(false),
         });

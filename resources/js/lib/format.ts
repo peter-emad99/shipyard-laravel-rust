@@ -31,6 +31,15 @@ export const priorityClasses: Record<Priority, string> = {
     urgent: 'text-red-600 dark:text-red-400 font-semibold',
 };
 
+export const colorHex: Record<ProjectColor, string> = {
+    indigo: '#6366f1',
+    emerald: '#10b981',
+    amber: '#f59e0b',
+    rose: '#f43f5e',
+    sky: '#0ea5e9',
+    violet: '#8b5cf6',
+};
+
 export const colorDot: Record<ProjectColor, string> = {
     indigo: 'bg-indigo-500',
     emerald: 'bg-emerald-500',

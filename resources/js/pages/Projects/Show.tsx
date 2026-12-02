@@ -1,4 +1,4 @@
-import { Deferred, Form, router, usePage, useProp, WhenMounted, WhenVisible } from '@inertiajs/react';
+import { Deferred, Form, Head, router, usePage, useProp, WhenMounted, WhenVisible } from '@inertiajs/react';
 import {
     Archive,
     ArchiveRestore,
@@ -33,7 +33,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useLiveEvent } from '@/hooks/useLiveEvent';
 import { useTaskActions } from '@/hooks/useTaskActions';
 import { Explain } from '@/learn/Explain';
-import { colorBar } from '@/lib/format';
+import { colorBar, colorHex } from '@/lib/format';
 import type {
     ActivityEntry,
     ChangeEvent,
@@ -63,6 +63,9 @@ export default function Show({ view, project, role, can, members, filters, tasks
 
     return (
         <>
+            <Head>
+                <meta head-key="theme-color" name="theme-color" content={colorHex[project.color]} />
+            </Head>
             <WhenMounted fallback={null}>
                 <TeammateToasts projectId={project.id} />
             </WhenMounted>
@@ -238,8 +241,9 @@ export default function Show({ view, project, role, can, members, filters, tasks
 
                 <Explain id="projects.activity">
                     <Panel title="Recent activity">
-                        {/* One height while loading, loaded and growing, so the page never moves. */}
-                        <div className="h-96 overflow-y-auto [scrollbar-gutter:stable]">
+                        {/* One height while loading, loaded and growing, so the page never moves. Going back
+                            restores how far you had scrolled. */}
+                        <div scroll-region="" className="h-96 overflow-y-auto [scrollbar-gutter:stable]">
                             <WhenVisible data="activity" buffer={300} fallback={<FeedSkeleton rows={8} />}>
                                 <ActivityFeed entries={activity ?? []} />
                             </WhenVisible>
@@ -250,6 +254,8 @@ export default function Show({ view, project, role, can, members, filters, tasks
         </>
     );
 }
+
+Show.layout = ({ project }: Props) => ({ project: project.slug });
 
 /** Says what a teammate just did. The live props refresh the page itself. */
 function TeammateToasts({ projectId }: { projectId: number }) {

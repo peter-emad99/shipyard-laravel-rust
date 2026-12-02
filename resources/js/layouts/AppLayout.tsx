@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     BarChart3,
     Bell,
@@ -29,15 +29,19 @@ import { Explain } from '@/learn/Explain';
 import { LearningProvider, useLearning } from '@/learn/LearningContext';
 import { cn } from 'cn';
 
-export default function AppLayout({ children }: { children: ReactNode }) {
+/** `project` is a layout prop: pages inside a project say which one, and the sidebar marks it. */
+export default function AppLayout({ children, project }: { children: ReactNode; project?: string }) {
     return (
         <LearningProvider>
-            <Shell>{children}</Shell>
+            <Head>
+                <meta head-key="theme-color" name="theme-color" content="#7c3aed" />
+            </Head>
+            <Shell project={project}>{children}</Shell>
         </LearningProvider>
     );
 }
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({ children, project: current }: { children: ReactNode; project?: string }) {
     const { props } = usePage();
     const { auth, features, recent_projects, unread } = props;
     const user = auth.user;
@@ -131,7 +135,11 @@ function Shell({ children }: { children: ReactNode }) {
                                 <PageLink
                                     key={project.slug}
                                     href={`/projects/${project.slug}`}
-                                    className="flex items-center gap-2 truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+                                    aria-current={project.slug === current ? 'true' : undefined}
+                                    className={cn(
+                                        'flex items-center gap-2 truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent',
+                                        project.slug === current && 'bg-accent font-medium',
+                                    )}
                                 >
                                     <span className={cn('size-2 shrink-0 rounded-full', colorDot[project.color])} />
                                     <span className="truncate">{project.name}</span>
