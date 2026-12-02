@@ -43,6 +43,8 @@ pub struct Project {
     pub webhook_url: Option<String>,
     #[serde(skip)]
     pub webhook_secret: Option<Encrypted<String>>,
+    #[default]
+    pub wait_for_checks: bool,
     pub archived_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

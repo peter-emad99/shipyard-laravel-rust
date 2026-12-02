@@ -124,6 +124,7 @@ impl DueSoonNotice {
 pub struct ReviewRequestedNotice {
     pub task_title: String,
     pub url: String,
+    pub approve_url: String,
 }
 
 #[notification]
@@ -133,6 +134,7 @@ impl ReviewRequestedNotice {
             name: user.name.clone(),
             task_title: self.task_title.clone(),
             action_url: self.url.clone(),
+            approve_url: self.approve_url.clone(),
         }
     }
 

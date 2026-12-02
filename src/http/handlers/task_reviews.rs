@@ -14,7 +14,7 @@ pub struct Review {
     pub note: Option<String>,
 }
 
-/// Resumes the suspended `ReviewTask` workflow run with the owner's decision...
+/// Resumes the suspended `ReviewTask` workflow run with a reviewer's decision...
 pub async fn store(
     Authenticated(user): Authenticated<User>,
     task: Task,

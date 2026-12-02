@@ -1,10 +1,10 @@
 use laravel::model::update;
 use laravel::time::Timestamp;
-use laravel::workflow;
+use laravel::workflow::{self, RunInfo};
 
 use crate::events::{TaskAssigned, TaskCompleted};
 use crate::models::{Task, TaskStatus, User};
-use crate::workflows::{ReviewTask, decision};
+use crate::workflows::{ReviewTask, checks, decision};
 
 pub async fn complete(mut task: Task, actor: &User) -> laravel::Result<Task> {
     if task.is_done() {
@@ -62,7 +62,7 @@ pub async fn changed(
     }
 
     if previous_status == TaskStatus::Review
-        && let Some(run) = workflow::waiting_for(decision(task.id)).await?
+        && let Some(run) = waiting_review(task.id).await?
     {
         workflow::cancel(run.id()).reason("the task left review").await?;
     }
@@ -78,6 +78,13 @@ pub async fn changed(
         }
         TaskStatus::Done => complete(task, actor).await,
         _ => clear_completion(task).await,
+    }
+}
+
+async fn waiting_review(task_id: i64) -> laravel::Result<Option<RunInfo>> {
+    match workflow::waiting_for(decision(task_id)).await? {
+        Some(run) => Ok(Some(run)),
+        None => workflow::waiting_for(checks(task_id)).await,
     }
 }
 

@@ -7,7 +7,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Attachment, ChecklistItem, Comment, MemberRole, Project, User};
+use crate::models::{Attachment, ChecklistItem, Comment, MemberRole, Membership, Project, User};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
@@ -82,6 +82,22 @@ impl Task {
     pub fn is_done(&self) -> bool {
         self.completed_at.is_some()
     }
+
+    /// The owner and the editors, except the person whose work it is (unless they own the project)...
+    pub async fn reviewers(&self, project: &Project) -> laravel::Result<Vec<User>> {
+        let members = project
+            .members()
+            .joined()
+            .query(|members| members.filter(Membership::role.ne(MemberRole::Viewer)))
+            .get()
+            .await?;
+
+        Ok(members
+            .into_iter()
+            .filter(|member| member.id == project.owner_id || self.assignee_id != Some(member.id))
+            .map(|member| member.model)
+            .collect())
+    }
 }
 
 pub struct TaskPolicy;
@@ -122,7 +138,8 @@ impl TaskPolicy {
     pub async fn review(user: &User, task: &Task) -> laravel::Result<Access> {
         match Self::role(user, task).await? {
             Some(MemberRole::Owner) => Ok(Access::allow()),
-            _ => Ok(Access::deny("Only the project owner reviews tasks.")),
+            Some(MemberRole::Editor) if task.assignee_id != Some(user.id) => Ok(Access::allow()),
+            _ => Ok(Access::deny("The owner and the other editors review tasks.")),
         }
     }
 }

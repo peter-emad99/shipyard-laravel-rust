@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import { Field } from '@/components/Field';
 import { PageHeader, Panel } from '@/components/PageHeader';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Explain } from '@/learn/Explain';
 import type { Project } from '@/types';
@@ -17,6 +18,7 @@ export default function Edit({ project, has_secret }: { project: Project; has_se
         color: project.color,
         webhook_url: project.webhook_url ?? '',
         webhook_secret: '',
+        wait_for_checks: project.wait_for_checks ?? false,
     });
 
     const save = (event: FormEvent) => {
@@ -78,6 +80,20 @@ export default function Edit({ project, has_secret }: { project: Project; has_se
                                     onChange={(event) => form.setData('webhook_secret', event.target.value)}
                                 />
                             </Field>
+                            <label className="flex items-start gap-2 text-sm">
+                                <Checkbox
+                                    checked={form.data.wait_for_checks}
+                                    onCheckedChange={(checked) => form.setData('wait_for_checks', checked === true)}
+                                    className="mt-0.5"
+                                />
+                                <span>
+                                    Wait for checks before a review
+                                    <span className="block text-xs text-muted-foreground">
+                                        The URL gets a <code>callback_url</code>. POST <code>{'{"passed": true}'}</code>{' '}
+                                        to it within an hour; with <code>false</code> the task goes back.
+                                    </span>
+                                </span>
+                            </label>
                         </div>
                         <Button
                             type="submit"

@@ -858,15 +858,18 @@ export const topics: Topic[] = [
     },
     {
         id: 'tasks.review',
-        title: 'Review: a workflow that waits for a human',
+        title: 'Review: a workflow that waits for people',
         area: 'Tasks',
         summary:
-            "Moving a task to Review starts the `ReviewTask` workflow. It notifies the owner, then **suspends** on `run.wait_for(decision(task_id)).timeout(3.days())`. The owner's form calls `workflow::resume(token, decision)`, the run continues where it left off, and the task is completed, sent back, or expires.",
-        laravel: ['Durable workflows', 'wait_for tokens', 'workflow::resume', 'workflow::waiting_for'],
+            'Moving a task to Review starts the `ReviewTask` workflow. It counts and asks the reviewers as two parallel steps, then reads votes from an *inbox* and **suspends** between them, for up to three days each. Two different approvals complete the task (one, if there is only one reviewer) and a request for changes sends it back. The approval email holds a signed *resume URL* that votes in one click, for its own reviewer only. A project can also wait for outside checks first: the workflow sends its webhook a *webhook URL* to POST the result to.',
+        laravel: ['Durable workflows', 'inbox_for', 'Parallel steps', 'resume_url & webhook_url', 'wait_for + timeout'],
         inertia: ['<Form errorBag="review">'],
-        docs: [rust('workflows')],
+        docs: [rust('workflows', 'inboxes'), rust('workflows', 'resume-urls'), rust('workflows', 'parallel-steps')],
         refs: [
             { path: 'src/workflows/review_task.rs', anchor: 'impl ReviewTask {' },
+            { path: 'src/workflows/review_task.rs', anchor: 'async fn ask_reviewers(' },
+            { path: 'src/workflows/review_task.rs', anchor: 'async fn request_checks(' },
+            { path: 'src/http/handlers/task_approvals.rs', anchor: 'pub async fn show(' },
             { path: 'src/http/handlers/task_reviews.rs', anchor: 'pub async fn store(' },
         ],
     },
@@ -1597,7 +1600,7 @@ export const featureMatrix: FeatureRow[] = [
         side: 'Laravel',
         category: 'Async',
         feature: 'Durable workflows',
-        how: 'Onboarding (sleep), review (wait_for + resume + timeout)',
+        how: 'Onboarding (sleep); review with parallel steps, an inbox of votes, resume and webhook URLs',
         topics: ['tasks.review', 'auth.register'],
     },
     {

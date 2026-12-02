@@ -22,7 +22,7 @@ Each step is built, tested, added to the Learning hub, then committed and pushed
 6. [x] **Page details**: layout props, scroll regions, `preserveErrors`, `head-key`
 7. [x] **Validation**: a custom rule; nested objects and lists (task checklist)
 8. [x] **Queues**: a job chain and job middleware
-9. [ ] **Workflows**: parallel steps, an inbox for several reviewers, resume and webhook URLs
+9. [x] **Workflows**: parallel steps, an inbox for several reviewers, resume and webhook URLs
 10. [ ] **Responses**: export progress as an event stream, streamed JSON export
 11. [ ] **Models**: `first_or_create`, `+=` counters, `replicate` (duplicate a task), row locks
 12. [ ] **Cache, services, tracing**: `cache::flexible`, background tasks, a swappable service, custom spans

@@ -52,6 +52,8 @@ pub struct EditProject {
     pub color: String,
     #[validate(url("https").message("Webhooks must use an HTTPS URL."))]
     pub webhook_url: Option<String>,
+    #[serde(default)]
+    pub wait_for_checks: bool,
     #[fill(skip)]
     #[validate(min_length(16))]
     pub webhook_secret: Option<String>,

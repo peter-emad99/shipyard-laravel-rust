@@ -5,5 +5,7 @@
     <h1>Review requested</h1>
     <p>Hi {{ name }}, <strong>{{ task_title }}</strong> is waiting for your review. Approve it or request changes.</p>
 
-    {{ mail.button("Review the task", action_url) }}
+    {{ mail.button("Approve", approve_url) }}
+
+    <p>Or <a href="{{ action_url }}">open the task</a> to request changes.</p>
 {% endblock %}

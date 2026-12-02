@@ -17,7 +17,7 @@ use crate::models::{
     Activity, ChecklistItem, Comment, CommentEntry, MemberRole, Membership, Priority, Project, Task, TaskPolicy,
     TaskStatus, User,
 };
-use crate::workflows::decision;
+use crate::workflows::{checks, decision};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -164,6 +164,10 @@ pub async fn show(
             members,
             review_pending => inertia::lazy(async move || Ok::<_, laravel::Error>(
                 workflow::waiting_for(decision(task_id)).await?.is_some()
+            ))
+            .live(inertia::on_channel::<TaskChanged>(channel.clone())),
+            checks_pending => inertia::lazy(async move || Ok::<_, laravel::Error>(
+                workflow::waiting_for(checks(task_id)).await?.is_some()
             ))
             .live(inertia::on_channel::<TaskChanged>(channel.clone())),
             me => user.summary(),

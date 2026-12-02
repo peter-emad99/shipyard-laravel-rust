@@ -167,7 +167,7 @@ async fn approving_a_review_completes_the_task(app: Application) -> laravel::Res
 
     let run = app.workflow(ReviewTask { task_id: task.id }).await;
 
-    run.assert_step_ran("ask the owner")
+    run.assert_step_ran("ask the reviewers")
         .assert_waiting_for(decision(task.id));
 
     run.resume(decision(task.id), ReviewDecision::Approved { reviewer_id: owner.id })

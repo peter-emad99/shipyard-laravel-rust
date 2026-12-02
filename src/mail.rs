@@ -40,6 +40,7 @@ pub struct ReviewRequested {
     pub name: String,
     pub task_title: String,
     pub action_url: String,
+    pub approve_url: String,
 }
 
 #[derive(Mailable)]

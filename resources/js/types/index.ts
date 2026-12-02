@@ -39,6 +39,7 @@ export interface Project {
     description: string | null;
     color: ProjectColor;
     webhook_url: string | null;
+    wait_for_checks?: boolean;
     archived_at: string | null;
     created_at: string;
     updated_at: string;

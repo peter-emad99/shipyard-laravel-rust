@@ -39,6 +39,7 @@ interface Props {
     can: { update: boolean; delete: boolean; review: boolean };
     members: UserSummary[];
     review_pending: boolean;
+    checks_pending?: boolean;
     me: UserSummary;
     /** Missing while an instant visit shows the page before the server answers. */
     checklist?: ChecklistItem[];
@@ -54,6 +55,7 @@ export default function Show({
     can,
     members,
     review_pending,
+    checks_pending,
     me,
     checklist,
     comments,
@@ -68,7 +70,7 @@ export default function Show({
             method: status === 'done' ? 'post' : 'delete',
             preserveScroll: true,
             preserveState: true,
-            only: ['task', 'activity', 'review_pending'],
+            only: ['task', 'activity', 'review_pending', 'checks_pending'],
             invalidateCacheTags: cacheTag.work,
             optimistic: (props) => ({ task: { ...(props.task as Task), status } }),
         });
@@ -166,7 +168,12 @@ export default function Show({
 
                     <Explain id="tasks.review">
                         <Panel title="Review workflow">
-                            <ReviewPanel task={task} pending={review_pending} canReview={can.review} />
+                            <ReviewPanel
+                                task={task}
+                                pending={review_pending}
+                                checks={checks_pending}
+                                canReview={can.review}
+                            />
                         </Panel>
                     </Explain>
 
@@ -231,7 +238,7 @@ function TaskEditor({ task, members, readOnly }: { task: Task; members: UserSumm
         form.transform(taskPayload);
         form.patch(`/tasks/${task.id}`, {
             preserveScroll: true,
-            only: ['task', 'activity', 'review_pending'],
+            only: ['task', 'activity', 'review_pending', 'checks_pending'],
             invalidateCacheTags: cacheTag.work,
             onSuccess: () => form.setDefaults(),
         });
@@ -482,13 +489,31 @@ function TypingIndicator({
     );
 }
 
-function ReviewPanel({ task, pending, canReview }: { task: Task; pending: boolean; canReview: boolean }) {
+function ReviewPanel({
+    task,
+    pending,
+    checks,
+    canReview,
+}: {
+    task: Task;
+    pending: boolean;
+    checks?: boolean;
+    canReview: boolean;
+}) {
+    if (checks) {
+        return (
+            <p className="text-sm text-amber-700">
+                ⏳ Waiting for the project’s checks to answer. After an hour the reviewers are asked anyway.
+            </p>
+        );
+    }
+
     if (!pending) {
         return (
             <p className="text-sm text-muted-foreground">
                 {task.status === 'review'
                     ? 'In review, but no workflow run is waiting (it may have been seeded directly). Move it out of Review and back to start one.'
-                    : 'Set the status to “In review” to start a durable workflow that waits for the project owner’s decision.'}
+                    : 'Set the status to “In review” to start a durable workflow that waits for the reviewers. Two approvals complete the task.'}
             </p>
         );
     }
@@ -496,7 +521,7 @@ function ReviewPanel({ task, pending, canReview }: { task: Task; pending: boolea
     if (!canReview) {
         return (
             <p className="text-sm text-amber-700">
-                ⏳ A workflow run is suspended, waiting for the project owner to decide (times out in 3 days).
+                ⏳ A workflow run is suspended, waiting for the owner and the other editors (times out in 3 days).
             </p>
         );
     }
@@ -507,13 +532,17 @@ function ReviewPanel({ task, pending, canReview }: { task: Task; pending: boolea
             method="post"
             errorBag="review"
             disableWhileProcessing
-            options={{ async: true, only: ['task', 'activity', 'review_pending'], preserveScroll: true }}
+            options={{
+                async: true,
+                only: ['task', 'activity', 'review_pending', 'checks_pending'],
+                preserveScroll: true,
+            }}
             className="grid gap-3"
         >
             {({ errors }) => (
                 <>
                     <p className="text-sm">
-                        ⏳ The review workflow is suspended, waiting for <strong>your</strong> decision.
+                        ⏳ The review workflow is suspended, waiting for votes. Yours is one of them.
                     </p>
                     <RadioGroup name="decision" defaultValue="approve" className="flex gap-4">
                         <div className="flex items-center gap-2">
@@ -529,7 +558,7 @@ function ReviewPanel({ task, pending, canReview }: { task: Task; pending: boolea
                         <Textarea name="note" className="min-h-16" />
                     </Field>
                     {errors.decision && <p className="text-xs text-destructive">{errors.decision}</p>}
-                    <SubmitButton>Resume workflow with decision</SubmitButton>
+                    <SubmitButton>Send your vote</SubmitButton>
                 </>
             )}
         </Form>
