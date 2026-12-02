@@ -13,7 +13,9 @@ use crate::actions;
 use crate::events::TaskChanged;
 use crate::http::handlers::dashboard::describe_activity;
 use crate::http::handlers::projects;
-use crate::models::{Activity, Comment, MemberRole, Membership, Priority, Project, Task, TaskPolicy, TaskStatus, User};
+use crate::models::{
+    Activity, Comment, CommentEntry, MemberRole, Membership, Priority, Project, Task, TaskPolicy, TaskStatus, User,
+};
 use crate::workflows::decision;
 
 #[laravel::query]
@@ -27,6 +29,12 @@ pub struct TaskFilters {
     #[default = "assigned".to_string()]
     #[validate(one_of("assigned", "created", "all"))]
     pub scope: String,
+}
+
+/// “Load earlier” asks for the comments before the oldest one on the page...
+#[laravel::query]
+pub struct CommentWindow {
+    pub before: Option<i64>,
 }
 
 /// A PATCH body: every field is optional, so the board can send just `status`, and the edit
@@ -112,7 +120,11 @@ async fn writable_projects(user: &User) -> laravel::Result<Vec<serde_json::Value
         .collect())
 }
 
-pub async fn show(Authenticated(user): Authenticated<User>, task: Task) -> laravel::Result<Page> {
+pub async fn show(
+    Authenticated(user): Authenticated<User>,
+    task: Task,
+    Query(window): Query<CommentWindow>,
+) -> laravel::Result<Page> {
     user.authorize(TaskPolicy::view, &task).await?;
 
     let task = Task::query()
@@ -154,29 +166,13 @@ pub async fn show(Authenticated(user): Authenticated<User>, task: Task) -> larav
             ))
             .live(inertia::on_channel::<TaskChanged>(channel.clone())),
             me => user.summary(),
-            comments => inertia::lazy(async move || {
-                let comments = Comment::query()
-                    .filter(Comment::task_id.eq(task_id))
-                    .with(Comment::user)
-                    .order_by(Comment::created_at)
-                    .get()
-                    .await?;
-
-                Ok::<_, laravel::Error>(
-                    comments
-                        .iter()
-                        .map(|comment| {
-                            json!({
-                                "id": comment.id,
-                                "body": comment.body,
-                                "user": comment.user.summary(),
-                                "when": comment.created_at.for_humans(),
-                            })
-                        })
-                        .collect::<Vec<_>>(),
-                )
-            })
-            .live(inertia::on_channel::<TaskChanged>(channel.clone())),
+            comments => inertia::lazy(async move || comments_before(task_id, window.before).await)
+                .merge()
+                .when(window.before.is_some(), inertia::Prop::prepend)
+                .match_on("id"),
+            comments_total => inertia::lazy(async move || {
+                Comment::query().filter(Comment::task_id.eq(task_id)).count().await
+            }),
             activity => inertia::defer(async move || {
                 let activities = Activity::query()
                     .filter(Activity::subject.is(&subject))
@@ -192,6 +188,24 @@ pub async fn show(Authenticated(user): Authenticated<User>, task: Task) -> larav
             task => inertia::lazy(async move || task).live(inertia::on_channel::<TaskChanged>(channel)),
         },
     ))
+}
+
+/// The newest comments, or the ones just before `before`, oldest first...
+async fn comments_before(task_id: i64, before: Option<i64>) -> laravel::Result<Vec<CommentEntry>> {
+    let comments = Comment::query()
+        .filter(Comment::task_id.eq(task_id))
+        .filter(before.map(|id| Comment::id.lt(id)))
+        .with(Comment::user)
+        .order_by(Comment::id.desc())
+        .limit(10)
+        .get()
+        .await?;
+
+    Ok(comments
+        .iter()
+        .rev()
+        .map(|comment| comment.entry(&comment.user))
+        .collect())
 }
 
 pub async fn update(

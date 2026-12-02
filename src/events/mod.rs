@@ -2,6 +2,8 @@ use laravel::broadcast::{Broadcast, Channel};
 use laravel::event::Event;
 use laravel::queue::Queueable;
 
+use crate::models::CommentEntry;
+
 /// Broadcast whenever a task changes, so `live` props refresh and other viewers see who did what.
 /// A deleted task has no page to refresh, so it only reaches its project's channel...
 #[derive(Event)]
@@ -35,6 +37,21 @@ pub struct TaskDeleted {
     pub task_id: i64,
     pub actor_id: Option<i64>,
     pub actor: Option<String>,
+}
+
+/// Carries the whole comment, so open pages add it to their list without a request...
+#[derive(Event)]
+#[event(broadcast(private = "tasks.{task_id}"))]
+pub struct CommentPosted {
+    pub task_id: i64,
+    pub comment: CommentEntry,
+}
+
+#[derive(Event)]
+#[event(broadcast(private = "tasks.{task_id}"))]
+pub struct CommentDeleted {
+    pub task_id: i64,
+    pub comment_id: i64,
 }
 
 /// Broadcast when the project itself or its members change...

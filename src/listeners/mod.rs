@@ -7,7 +7,9 @@ use laravel::queue::events::JobProcessed;
 use laravel::workflow::events::RunFailed;
 use serde::Serialize;
 
-use crate::events::{ProjectChanged, TaskAssigned, TaskChanged, TaskCompleted, TaskDeleted};
+use crate::events::{
+    CommentDeleted, CommentPosted, ProjectChanged, TaskAssigned, TaskChanged, TaskCompleted, TaskDeleted,
+};
 use crate::jobs::{DeliverWebhook, ForgetProjectStats};
 use crate::models::{Activity, Comment, Project, Task, User};
 use crate::notifications::TaskAssignedNotice;
@@ -144,14 +146,30 @@ pub async fn log_failed_workflow(event: Event<RunFailed>) {
 
 #[listener]
 pub async fn broadcast_new_comment(event: Event<Created<Comment>>) -> laravel::Result<()> {
-    let task = Task::find_or_fail(event.model.task_id).await?;
+    let comment = &event.model;
+    let task = Task::find_or_fail(comment.task_id).await?;
+    let author = User::find_or_fail(comment.user_id).await?;
     let summary = format!("commented on “{}”", task.title);
 
-    broadcast_task(&task, "commented", Some(event.model.user_id), Some(summary)).await
+    broadcast::event(CommentPosted {
+        task_id: task.id,
+        comment: comment.entry(&author),
+    })
+    .to_others()
+    .await?;
+
+    broadcast_task(&task, "commented", Some(author.id), Some(summary)).await
 }
 
 #[listener]
 pub async fn broadcast_deleted_comment(event: Event<Deleted<Comment>>) -> laravel::Result<()> {
+    broadcast::event(CommentDeleted {
+        task_id: event.model.task_id,
+        comment_id: event.model.id,
+    })
+    .to_others()
+    .await?;
+
     match Task::find(event.model.task_id).await? {
         Some(task) => broadcast_task(&task, "uncommented", Some(event.model.user_id), None).await,
         None => Ok(()),

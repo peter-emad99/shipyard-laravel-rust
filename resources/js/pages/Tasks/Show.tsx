@@ -39,12 +39,13 @@ interface Props {
     review_pending: boolean;
     me: UserSummary;
     comments: Comment[];
+    comments_total: number;
     activity?: ActivityEntry[];
 }
 
 const realtime = Boolean(import.meta.env.VITE_REVERB_APP_KEY);
 
-export default function Show({ task, can, members, review_pending, me, comments, activity }: Props) {
+export default function Show({ task, can, members, review_pending, me, comments, comments_total, activity }: Props) {
     const project = task.project!;
     const done = task.status === 'done';
 
@@ -94,8 +95,8 @@ export default function Show({ task, can, members, review_pending, me, comments,
                     </Explain>
 
                     <Explain id="tasks.comments">
-                        <Panel title={`Comments (${comments.length})`}>
-                            <Comments task={task} comments={comments} me={me} />
+                        <Panel title={`Comments (${comments_total})`}>
+                            <Comments task={task} comments={comments} total={comments_total} me={me} />
                         </Panel>
                     </Explain>
 
@@ -228,11 +229,49 @@ function TaskEditor({ task, members, readOnly }: { task: Task; members: UserSumm
     );
 }
 
-function Comments({ task, comments, me }: { task: Task; comments: Comment[]; me: UserSummary }) {
+/** Adds and removes other people's comments from the broadcast itself, without asking the server. */
+function LiveComments({ taskId, comments }: { taskId: number; comments: Comment[] }) {
+    useLiveEvent<{ comment: Comment }>(`tasks.${taskId}`, 'CommentPosted', ({ comment }) => {
+        if (comments.some((row) => row.id === comment.id)) return;
+        router.appendToProp('comments', comment);
+        router.replaceProp('comments_total', (total: unknown) => (total as number) + 1);
+    });
+
+    useLiveEvent<{ comment_id: number }>(`tasks.${taskId}`, 'CommentDeleted', ({ comment_id }) => {
+        router.replaceProp('comments', (rows: unknown) => (rows as Comment[]).filter((row) => row.id !== comment_id));
+        router.replaceProp('comments_total', (total: unknown) => Math.max(0, (total as number) - 1));
+    });
+
+    return null;
+}
+
+function Comments({ task, comments, total, me }: { task: Task; comments: Comment[]; total: number; me: UserSummary }) {
     const notify = useRef<(() => void) | null>(null);
+    const [loading, setLoading] = useState(false);
+    const oldest = comments.find((comment) => comment.id > 0);
+
+    // The server sends the rows before `oldest` as a prepended merge prop.
+    const loadEarlier = () =>
+        router.reload({
+            only: ['comments'],
+            data: { before: oldest?.id },
+            preserveUrl: true,
+            onStart: () => setLoading(true),
+            onFinish: () => setLoading(false),
+        });
 
     return (
         <div className="grid gap-4">
+            {realtime && (
+                <WhenMounted fallback={null}>
+                    <LiveComments taskId={task.id} comments={comments} />
+                </WhenMounted>
+            )}
+            {oldest && total > comments.length && (
+                <Button variant="outline" size="sm" className="w-fit" disabled={loading} onClick={loadEarlier}>
+                    Load earlier ({total - comments.length})
+                </Button>
+            )}
             <ol className="grid gap-4">
                 {comments.length === 0 && (
                     <li className="text-sm text-muted-foreground">No comments yet. Start the conversation.</li>
@@ -255,8 +294,10 @@ function Comments({ task, comments, me }: { task: Task; comments: Comment[]; me:
                                 onClick={() =>
                                     router.delete(`/comments/${comment.id}`, {
                                         preserveScroll: true,
-                                        only: ['comments'],
+                                        only: ['comments', 'comments_total'],
+                                        reset: ['comments'],
                                         optimistic: (props) => ({
+                                            comments_total: (props.comments_total as number) - 1,
                                             comments: (props.comments as Comment[]).filter(
                                                 (row) => row.id !== comment.id,
                                             ),
@@ -298,8 +339,13 @@ function CommentForm({ task, me, onType }: { task: Task; me: UserSummary; onType
         form.post(`/tasks/${task.id}/comments`, {
             errorBag: 'comment',
             preserveScroll: true,
-            only: ['comments'],
-            optimistic: (props) => ({ comments: [...(props.comments as Comment[]), draft] }),
+            only: ['comments', 'comments_total'],
+            // Replaces the list with the newest comments, so the draft isn't merged with the real one.
+            reset: ['comments'],
+            optimistic: (props) => ({
+                comments: [...(props.comments as Comment[]), draft],
+                comments_total: (props.comments_total as number) + 1,
+            }),
             // Put the text back if the server refuses the comment, unless there's a new one started.
             onError: () => form.setData((current) => ({ body: current.body || body })),
         });

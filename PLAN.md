@@ -14,7 +14,7 @@ Goal: finish Shipyard as a demo of Laravel for Rust and Inertia, then port it to
 
 Each step is built, tested, added to the Learning hub, then committed and pushed.
 
-1. [ ] **Comments**: merge props with `match_on` and "Load more" (`reset`), and live comments with `appendToProp`
+1. [x] **Comments**: merge props with `match_on` and "Load more" (`reset`), and live comments with `appendToProp`
 2. [ ] **Prefetching**: `cacheTags` / `invalidateCacheTags` instead of clearing everything, `usePrefetch`, instant visits from task rows
 3. [ ] **Forms**: `useFormContext`, `disableWhileProcessing`, `cancelOnUnmount`, cancelling an upload
 4. [ ] **Requests**: `useHttp` assignee picker, `router.flash`, `router.push`, `onNetworkError` offline message

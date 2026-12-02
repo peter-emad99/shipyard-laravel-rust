@@ -1,6 +1,6 @@
-use app::events::{TaskChanged, TaskCompleted};
+use app::events::{CommentPosted, TaskChanged, TaskCompleted};
 use app::features;
-use app::models::{Activity, MemberRole, Membership, Project, Task, TaskStatus, User};
+use app::models::{Activity, Comment, MemberRole, Membership, Project, Task, TaskStatus, User};
 use app::workflows::{ReviewDecision, ReviewTask, decision};
 use laravel::broadcast;
 use laravel::event;
@@ -72,7 +72,7 @@ async fn completing_a_task_dispatches_task_completed(app: Application) -> larave
 }
 
 #[laravel::test]
-async fn the_task_page_has_live_comments(app: Application) -> laravel::Result<()> {
+async fn the_task_page_has_comments(app: Application) -> laravel::Result<()> {
     let owner = User::factory().create().await?;
     let task = task_for(&owner).await?;
 
@@ -90,6 +90,57 @@ async fn the_task_page_has_live_comments(app: Application) -> laravel::Result<()
         .equals("can.review", true)
         .has_count("comments", 1)
         .equals("comments.0.body", "First!");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn earlier_comments_are_merged_in_front(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+
+    for number in 1..=12 {
+        create!(Comment {
+            task: &task,
+            user: &owner,
+            body: format!("Comment {number}")
+        })
+        .await?;
+    }
+
+    let url = format!("/tasks/{}", task.id);
+    let page = app.get(&url).acting_as(&owner).await.assert_inertia();
+    page.has_count("comments", 10)
+        .equals("comments.0.body", "Comment 3")
+        .equals("comments_total", 12);
+
+    let third = Comment::query().filter(Comment::body.eq("Comment 3")).sole().await?;
+
+    app.get(format!("{url}?before={}", third.id))
+        .acting_as(&owner)
+        .await
+        .assert_inertia()
+        .has_count("comments", 2)
+        .equals("comments.1.body", "Comment 2");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_new_comment_is_broadcast_in_full(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let owner = User::factory().create().await?;
+    let task = task_for(&owner).await?;
+
+    app.post(format!("/tasks/{}/comments", task.id))
+        .acting_as(&owner)
+        .form([("body", "First!")])
+        .await
+        .assert_redirect();
+
+    broadcasts.assert_broadcasted_where::<CommentPosted>(|event| {
+        event.payload["comment"]["body"] == "First!" && event.payload["comment"]["user"]["name"] == owner.name
+    });
 
     Ok(())
 }

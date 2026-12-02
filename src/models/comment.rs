@@ -1,8 +1,10 @@
 use laravel::auth::policy;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
+use laravel::prelude::*;
 use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
 
-use crate::models::{Task, User};
+use crate::models::{Task, User, UserSummary};
 
 #[model]
 pub struct Comment {
@@ -17,6 +19,26 @@ pub struct Comment {
     pub task: BelongsTo<Task>,
     #[belongs_to]
     pub user: BelongsTo<User>,
+}
+
+/// What the task page and the `CommentPosted` broadcast show for a comment...
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CommentEntry {
+    pub id: i64,
+    pub body: String,
+    pub user: UserSummary,
+    pub when: String,
+}
+
+impl Comment {
+    pub fn entry(&self, user: &User) -> CommentEntry {
+        CommentEntry {
+            id: self.id,
+            body: self.body.clone(),
+            user: user.summary(),
+            when: self.created_at.for_humans(),
+        }
+    }
 }
 
 pub struct CommentPolicy;
