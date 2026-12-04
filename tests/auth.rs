@@ -72,6 +72,8 @@ async fn the_rust_reference_is_public(app: Application) {
 async fn the_lessons_are_public(app: Application) {
     app.get("/rust").await.assert_inertia().component("Rust/Index");
     app.get("/rust/ownership").await.assert_inertia().component("Rust/Show");
+    app.get("/rust/reading").await.assert_inertia().component("Rust/Show");
+    app.get("/rust/tours").await.assert_inertia().component("Rust/Tours");
     app.get("/rust/unknown").await.assert_not_found();
 }
 

@@ -703,4 +703,325 @@ async fn main() {
             },
         ],
     },
+
+    modules: {
+        compare: [
+            {
+                topic: 'Finding a file',
+                php: 'Composer’s autoloader, from the namespace',
+                js: '`import` with a path',
+                rust: 'The parent declares `mod name;`; nothing is found by itself',
+            },
+            {
+                topic: 'Private by default?',
+                php: 'No: methods are public unless marked',
+                js: 'Yes: a module exports only what it says',
+                rust: 'Yes, per module: `pub` to share, `pub(crate)` for this crate only',
+            },
+            {
+                topic: 'Packages',
+                php: '`composer.json` and `composer.lock`',
+                js: '`package.json` and the lock file',
+                rust: '`Cargo.toml` and `Cargo.lock`, with optional `features`',
+            },
+        ],
+        predict: [
+            {
+                question: 'What does it print?',
+                code: `mod shop {
+    pub struct Cart { pub items: u32, discount: u32 }
+
+    impl Cart {
+        pub fn new(items: u32) -> Self { Cart { items, discount: 5 } }
+        pub fn discount(&self) -> u32 { self.discount }
+    }
+}
+
+fn main() {
+    let cart = shop::Cart::new(3);
+    println!("{} {}", cart.items, cart.discount());
+}`,
+                options: ['3 5', 'It doesn’t compile: discount is private', '3 0'],
+                answer: 0,
+                why: 'The field `discount` is private, but the public method can read it. Only `cart.discount` (the field) would be refused.',
+            },
+            {
+                question: 'What happens?',
+                code: `mod shop {
+    pub struct Cart { pub items: u32, discount: u32 }
+}
+
+fn main() {
+    let cart = shop::Cart { items: 3, discount: 0 };
+    println!("{}", cart.items);
+}`,
+                options: ['3', 'It doesn’t compile'],
+                answer: 1,
+                why: 'Building a struct needs every field, and `discount` is private to `shop`. Outside code must use a constructor.',
+            },
+        ],
+    },
+    iterators: {
+        compare: [
+            {
+                topic: '`map` and `filter`',
+                php: '`array_map` builds a new array each time',
+                js: '`Array.map` builds a new array each time',
+                rust: 'A lazy plan; `collect()` runs it once, item by item',
+            },
+            {
+                topic: 'Stopping early',
+                php: 'A `foreach` with `break`',
+                js: '`find`, `some`, or `break` in `for…of`',
+                rust: '`find`, `any`, `take(n)`: later items are never touched',
+            },
+            {
+                topic: 'The items',
+                php: 'Values (objects are shared handles)',
+                js: 'Values (objects are shared)',
+                rust: '`iter()` lends, `iter_mut()` lends to change, `into_iter()` gives away',
+            },
+        ],
+        predict: [
+            {
+                question: 'What does it print?',
+                code: `let numbers = vec![1, 2, 3, 4];
+let doubled = numbers.iter().map(|n| {
+    println!("map {n}");
+    n * 2
+});
+println!("before");
+let first: Vec<i32> = doubled.take(2).collect();
+println!("{first:?}");`,
+                options: [
+                    'before, map 1, map 2, [2, 4]',
+                    'map 1, map 2, map 3, map 4, before, [2, 4]',
+                    'before, map 1, map 2, map 3, map 4, [2, 4]',
+                ],
+                answer: 0,
+                why: 'Nothing runs until `collect`, and `take(2)` stops after two items, so 3 and 4 are never mapped.',
+            },
+            {
+                question: 'What does it print?',
+                code: `let lines = ["1", "2", "x", "4"];
+let all: Result<Vec<i32>, _> = lines.iter().map(|l| l.parse::<i32>()).collect();
+let good: Vec<i32> = lines.iter().filter_map(|l| l.parse().ok()).collect();
+println!("{} {:?}", all.is_err(), good);`,
+                options: ['true [1, 2, 4]', 'false [1, 2, 4]', 'true [1, 2]'],
+                answer: 0,
+                why: 'Collecting into `Result` stops at the first error. `filter_map` with `.ok()` skips bad lines instead.',
+            },
+            {
+                question: 'What happens?',
+                code: `let names = vec![String::from("Ada"), String::from("Grace")];
+let upper: Vec<String> = names.into_iter().map(|n| n.to_uppercase()).collect();
+println!("{} {}", upper.len(), names.len());`,
+                options: ['2 2', '2 0', 'It doesn’t compile'],
+                answer: 2,
+                why: '`into_iter()` takes the vector, so `names` can’t be used afterwards. `iter()` would have lent it.',
+            },
+        ],
+    },
+    macros: {
+        compare: [
+            {
+                topic: 'Attributes',
+                php: '`#[Route]`, read by reflection while running',
+                js: 'Decorators, run when the class is defined',
+                rust: '`#[derive]`, `#[model]`: generate code while compiling',
+            },
+            {
+                topic: 'Format strings',
+                php: '`sprintf("%s", $x)`: checked when it runs',
+                js: 'Template literals',
+                rust: '`format!("{x}")`: names checked while compiling',
+            },
+            {
+                topic: 'Writing your own',
+                php: 'Not possible',
+                js: 'Babel plugins, rarely',
+                rust: '`macro_rules!` or procedural macros; you’ll mostly just read them',
+            },
+        ],
+        predict: [
+            {
+                question: 'What does it print?',
+                code: `let name = "Ship";
+let count = 3;
+println!("{name}: {count:>3}|{:?}|{:.1}", name, 2.0 / 3.0);`,
+                options: ['Ship:   3|"Ship"|0.7', 'Ship: 3|Ship|0.67', 'Ship:   3|Ship|0.7'],
+                answer: 0,
+                why: '`{count:>3}` pads to width 3, `{:?}` is the debug form (with quotes), `{:.1}` rounds to one decimal.',
+            },
+            {
+                question: 'What does it print?',
+                code: `macro_rules! twice {
+    ($e:expr) => { $e + $e };
+}
+
+let mut calls = 0;
+let mut next = || { calls += 1; 10 };
+let total = twice!(next());
+println!("{total} {calls}");`,
+                options: ['20 2', '20 1', 'It doesn’t compile'],
+                answer: 0,
+                why: 'The macro pastes the expression twice, so `next()` runs twice. A function would have evaluated its argument once.',
+            },
+        ],
+    },
+    idioms: {
+        compare: [
+            {
+                topic: 'An id',
+                php: '`int $taskId`',
+                js: '`taskId: number`',
+                rust: '`TaskId(i64)`: a newtype that can’t be mixed up, for free',
+            },
+            {
+                topic: 'A status',
+                php: 'A backed enum, or a string',
+                js: 'A union of strings',
+                rust: 'An `enum` whose variants can carry their own data',
+            },
+            {
+                topic: 'Optional arguments',
+                php: 'Defaults and named arguments',
+                js: 'An options object',
+                rust: '`Default` plus `..Default::default()`, or a builder',
+            },
+        ],
+        predict: [
+            {
+                question: 'What does it print?',
+                code: `struct Email(String);
+
+impl TryFrom<&str> for Email {
+    type Error = String;
+    fn try_from(text: &str) -> Result<Self, Self::Error> {
+        let text = text.trim();
+        if text.contains('@') { Ok(Email(text.to_lowercase())) } else { Err(format!("{text} is not an email")) }
+    }
+}
+
+let good = Email::try_from(" Ada@Example.com ").map(|e| e.0);
+let bad = Email::try_from("ada").map(|e| e.0);
+println!("{good:?} {bad:?}");`,
+                options: [
+                    'Ok("ada@example.com") Err("ada is not an email")',
+                    'Ok(" Ada@Example.com ") Err("ada is not an email")',
+                    'It doesn’t compile',
+                ],
+                answer: 0,
+                why: 'The check and the clean-up happen once, in `try_from`. Every `Email` after that is known to be valid.',
+            },
+            {
+                question: 'What does it print?',
+                code: `#[derive(Debug, Default)]
+struct Retry { times: u32, wait_ms: u64, log: bool }
+
+let custom = Retry { times: 5, ..Default::default() };
+println!("{custom:?}");`,
+                options: ['Retry { times: 5, wait_ms: 0, log: false }', 'Retry { times: 5 }', 'It doesn’t compile'],
+                answer: 0,
+                why: 'Every field you don’t name comes from `Retry::default()`: zeros and `false`.',
+            },
+        ],
+    },
+    testing: {
+        compare: [
+            {
+                topic: 'Where tests live',
+                php: '`tests/Feature`, `tests/Unit`',
+                js: '`*.test.ts` next to the code',
+                rust: '`#[cfg(test)] mod tests` in the file, and `tests/` for integration',
+            },
+            {
+                topic: 'Assertions',
+                php: '`$this->assertEquals()`',
+                js: '`expect(x).toBe(y)`',
+                rust: '`assert_eq!(x, y)`: a macro that prints both values',
+            },
+            {
+                topic: 'Data providers',
+                php: '`#[DataProvider]` methods',
+                js: '`test.each`',
+                rust: 'A `for` loop over an array of tuples',
+            },
+        ],
+        predict: [
+            {
+                question: 'What does it print?',
+                code: `let result = std::panic::catch_unwind(|| {
+    assert_eq!(1 + 1, 3, "maths is broken");
+});
+println!("{}", if result.is_err() { "the test would fail" } else { "the test would pass" });`,
+                options: ['the test would fail', 'the test would pass', 'It doesn’t compile'],
+                answer: 0,
+                why: 'A failed `assert_eq!` panics. In a `#[test]`, that panic is what marks the test as failed.',
+            },
+            {
+                question: 'How many cases pass?',
+                code: `fn is_even(n: i32) -> bool { n % 2 == 0 }
+
+let mut passed = 0;
+for (input, expected) in [(2, true), (3, false), (0, true), (-4, true)] {
+    if is_even(input) == expected { passed += 1; }
+}
+println!("{passed}");`,
+                options: ['4', '3', '2'],
+                answer: 0,
+                why: '`-4 % 2` is `0` in Rust (the sign follows the left side), so every case passes.',
+            },
+        ],
+    },
+    reading: {
+        compare: [
+            {
+                topic: 'Where to start',
+                php: '`composer.json`, `routes/`, `app/Models`',
+                js: '`package.json` and the entry file',
+                rust: '`Cargo.toml`, then `src/lib.rs` or `src/main.rs`',
+            },
+            {
+                topic: 'Docs',
+                php: 'The project’s website',
+                js: 'README and type definitions',
+                rust: 'docs.rs for every crate, and `cargo doc --open`',
+            },
+            {
+                topic: 'Where a method comes from',
+                php: 'The class or its parents and traits',
+                js: 'The prototype chain',
+                rust: 'The type’s `impl`, or a trait that must be in scope',
+            },
+        ],
+        predict: [
+            {
+                question: 'What happens?',
+                code: `fn main() {
+    let text = String::from("a,b");
+    let parts: Vec<&str> = text.split(',').collect();
+    let mut out = String::new();
+    write!(out, "{}", parts.len()).unwrap();
+    println!("{out}");
+}`,
+                options: ['2', 'It doesn’t compile'],
+                answer: 1,
+                why: 'A trait isn’t in scope: `write!` on a `String` needs `std::fmt::Write`. Add `use std::fmt::Write;` and it prints 2.',
+            },
+            {
+                question: 'What does it print?',
+                code: `use std::fmt::Write;
+
+fn main() {
+    let mut out = String::new();
+    write!(out, "{}-{}", 4, 2).unwrap();
+    println!("{out}");
+}`,
+                options: ['4-2', 'It doesn’t compile', '42'],
+                answer: 0,
+                why: 'With the trait imported, `String` has the method `write!` needs.',
+            },
+        ],
+    },
 };

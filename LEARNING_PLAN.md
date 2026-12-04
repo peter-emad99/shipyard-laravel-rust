@@ -139,7 +139,12 @@ On any code block in the app (lessons, reference, code drawer), a **symbol chips
 in that snippet (`&`, `&mut`, `?`, `.await`, `'a`, `::<`, `name!`, `|x|`, `move`, `dyn`, `impl`, `#[…]`, `let … else`,
 `if let`) and links each to its entry. This is the handoff's “code drawer symbol chips” item, built on 3.1.
 
-## Phase 4. Progress and review
+## Phase 4. Progress and review ✅
+
+> Done. `learn/progress.ts` stores status, confidence, a teach-back note and the last day seen per lesson
+> (`shipyard.progress`, migrated from the old finished list). A mastered lesson with confidence ≤ 3, or unseen for 7 days,
+> becomes Review needed. The index has a progress bar, “Continue where you left off”, a “Review due” callout, a Review
+> practice tab (recall + predictions, shuffle, reveal/hide all, filter by lesson) and “Copy as session note”.
 
 1. **Per-lesson status:** Not started, Learning, Review needed, Mastered. Confidence 1–5. A **teach-it-back** box: write
    the lesson's idea from memory in 3 sentences. Stored in localStorage (`shipyard.progress`), replacing
@@ -151,7 +156,10 @@ in that snippet (`&`, `&mut`, `?`, `.await`, `'a`, `::<`, `name!`, `|x|`, `move`
 5. **Copy as session note:** copies status, confidence and teach-back notes as Markdown, to paste to a tutor agent or
    keep.
 
-## Phase 5. Navigation
+## Phase 5. Navigation ✅
+
+> Done. Tabs live in `?tab=` on the index and lesson pages; lesson search, status filters and a ★ reader track filter;
+> a sticky “On this page” list; an “All lessons” sheet on small screens; Alt+←/→; “Mark mastered & next”; copy buttons.
 
 1. Course index tabs in the URL (`?tab=lessons|syntax|reference|review`); lesson tabs too
    (`/rust/ownership?tab=predict`) so links can point to a step.
@@ -162,7 +170,10 @@ in that snippet (`&`, `&mut`, `?`, `.await`, `'a`, `::<`, `name!`, `|x|`, `move`
 5. `Alt+←` / `Alt+→` for previous and next lesson. A **Mark mastered & next** button.
 6. A **copy** button on every code block (`Code.tsx`).
 
-## Phase 6. Linking the language and the framework
+## Phase 6. Linking the language and the framework ✅
+
+> Done. `learn/hubLinks.ts` maps 70 hub topics to lessons (chips in the hub’s code drawer, “Where the app uses it” on
+> each lesson). Three code tours at `/rust/tours`: open a task, upload an attachment, a background export.
 
 1. **Hub ↔ lesson links.** Each topic in `registry.ts` gets `lessons: LessonId[]` (“this relies on Ownership and
    Errors”), shown as chips on `/learn`. Each lesson lists the hub topics that use it. A script checks every id exists.
@@ -173,7 +184,11 @@ in that snippet (`&`, `&mut`, `?`, `.await`, `'a`, `::<`, `name!`, `|x|`, `move`
    - *Background job:* dispatch → queue → job `handle` → retries and failure
    Route `/rust/tours/{id}`, data in `resources/js/learn/tours.ts`, anchors checked by the Phase 2 script.
 
-## Phase 7. New lessons
+## Phase 7. New lessons ✅
+
+> Done. Six lessons in `learn/course-more.ts` with checked predictions, broken code and exercises in `learn-rust/`.
+> The course has 15 lessons in five parts; the `module`, `macro`, `attribute`, `iterator` and `closure` concepts moved
+> to their new lessons.
 
 The current nine stay. Add these, each with the same four tabs, checked predictions and practice files. Placement in
 brackets.
@@ -197,7 +212,10 @@ brackets.
 This brings the course to 15 lessons. Update `outline.ts`, `LESSONS` in `src/routes/web.rs`, the tests in
 `tests/auth.rs`, and `learn-rust/README.md` together.
 
-## Phase 8. Reference upgrades
+## Phase 8. Reference upgrades ✅
+
+> Done. 25 compiler messages with codes, searchable, each linked to its lesson (`rustc --explain` checks every code).
+> Every lesson has an “In production” story with “When you review code, ask…” (`learn/stories.ts`).
 
 1. **Compiler messages, searchable:** error code, plain meaning, usual fix, the lesson it belongs to. Filter by text or
    code. Start with every code used in the course plus the common ones (E0382, E0499, E0502, E0505, E0507, E0515,
@@ -205,7 +223,10 @@ This brings the course to 15 lessons. Update `outline.ts`, `LESSONS` in `src/rou
 2. **Failure stories:** each lesson gains one concrete production story (“a job holds a lock across `.await`; under
    load every request waits”) and a **When you review code, ask…** list.
 
-## Extra ideas (optional, pick any)
+## Extra ideas (optional, pick any) ✅
+
+> Done: “Explain a line from anywhere”, symbol flash cards and the three-week plan. “Spot the difference” already
+> exists as the code pairs on `/compare`. The visual browser pass is still to do.
 
 - **“Explain this line” paste box:** paste any Rust line; the chips from 3.4 plus the tutor prompt pre-filled with it.
 - **Spot the difference:** the same Shipyard handler in PHP Laravel and Rust, line by line (uses `codePairs`).

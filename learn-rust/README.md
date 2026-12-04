@@ -19,14 +19,22 @@ A plain `cargo test` fails until every `_fix` file compiles.
 | Lesson | Files |
 |---|---|
 | 1. Syntax | `syntax`, `syntax_fix` |
-| 2. How a program runs | `running`, `running_fix` |
-| 3. Values and memory | `memory`, `memory_fix` |
-| 4. Ownership and borrowing | `ownership`, `ownership_fix` |
-| 5. Lifetimes | `lifetimes`, `lifetimes_fix` |
-| 6. Types as design | `types`, `types_fix` |
-| 7. Errors as values | `errors`, `errors_fix` |
-| 8. Traits and generics | `traits`, `traits_fix` |
-| 9. Async and shared state | `async`, `async_fix` |
+| 2. Modules, crates and Cargo | `modules`, `modules_fix` |
+| 3. How a program runs | `running`, `running_fix` |
+| 4. Values and memory | `memory`, `memory_fix` |
+| 5. Ownership and borrowing | `ownership`, `ownership_fix` |
+| 6. Iterators and closures | `iterators`, `iterators_fix` |
+| 7. Lifetimes | `lifetimes`, `lifetimes_fix` |
+| 8. Types as design | `types`, `types_fix` |
+| 9. Errors as values | `errors`, `errors_fix` |
+| 10. Traits and generics | `traits`, `traits_fix` |
+| 11. Macros, for reading | `macros`, `macros_fix` |
+| 12. Idiomatic Rust | `idioms`, `idioms_fix` |
+| 13. Async and shared state | `async`, `async_fix` |
+| 14. Testing | `testing`, `testing_fix` |
+| 15. Reading a codebase you didn’t write | `reading`, `reading_fix` |
+
+The exercises are optional: the goal of the course is reading and understanding.
 
 ## How to get unstuck
 

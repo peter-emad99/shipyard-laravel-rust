@@ -30,7 +30,10 @@ const { outline } = await learn('outline.ts');
 const { lessons } = await learn('course.ts');
 const { behaviour } = await learn('behaviour.ts');
 const { decoded, symbols } = await learn('decode.ts');
-const { concepts } = await learn('language.ts');
+const { concepts, compilerMessages } = await learn('language.ts');
+const { hubLessons } = await learn('hubLinks.ts');
+const { stories } = await learn('stories.ts');
+const { tours } = await learn('tours.ts');
 const { topics } = await learn('registry.ts');
 const { scopes } = await learn('scopes.ts');
 const hub = await learn('lessons.ts');
@@ -126,7 +129,13 @@ sameList(
     'course.ts',
     lessons.map((lesson) => lesson.id),
 );
-sameList('behaviour.ts', Object.keys(behaviour));
+// Order doesn’t matter in behaviour.ts, only that every lesson is there.
+sameList(
+    'behaviour.ts',
+    ids.filter((id) => id in behaviour).concat(Object.keys(behaviour).filter((id) => !(id in outline))),
+);
+checks++;
+for (const id of ids) if (!(id in behaviour)) fail('behaviour.ts', `no entry for ${id}`);
 const routes = read('src/routes/web.rs');
 const routeBlock = routes.match(/const LESSONS[^=]*=\s*\[([\s\S]*?)\];/);
 sameList('src/routes/web.rs LESSONS', routeBlock ? [...routeBlock[1].matchAll(/\("([a-z]+)"/g)].map((m) => m[1]) : []);
@@ -134,6 +143,33 @@ for (const [, id, title] of routeBlock ? routeBlock[1].matchAll(/\("([a-z]+)",\s
     checks++;
     if (outline[id] !== title)
         fail('src/routes/web.rs LESSONS', `${id} is titled “${title}”, outline.ts says “${outline[id]}”`);
+}
+
+// ─── Links between lessons, the hub and the reference ──────────────────────
+
+for (const [topic, lessonIds] of Object.entries(hubLessons)) {
+    checks++;
+    if (!topics.some((item) => item.id === topic)) fail(`hubLinks.ts ${topic}`, 'unknown hub topic');
+    for (const id of lessonIds) if (!(id in outline)) fail(`hubLinks.ts ${topic}`, `unknown lesson ${id}`);
+}
+for (const tour of tours) {
+    for (const stop of tour.stops) {
+        checks++;
+        for (const id of stop.lessons)
+            if (!(id in outline)) fail(`tour ${tour.id} “${stop.title}”`, `unknown lesson ${id}`);
+    }
+}
+for (const id of Object.keys(stories)) {
+    checks++;
+    if (!(id in outline)) fail(`stories.ts ${id}`, 'unknown lesson');
+}
+for (const row of compilerMessages) {
+    checks++;
+    if (!(row.lesson in outline)) fail(`compiler message ${row.code || row.message}`, `unknown lesson ${row.lesson}`);
+    if (row.code && !args.has('--fast')) {
+        const explain = spawnSync('rustc', ['--explain', row.code], { encoding: 'utf8' });
+        if (explain.status !== 0) fail(`compiler message ${row.code}`, 'rustc --explain doesn’t know this code');
+    }
 }
 
 // ─── Decoded snippets match the source ──────────────────────────────────────

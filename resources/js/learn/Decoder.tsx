@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from 'cn';
 
 import { Code } from './Code';
-import type { Decoded } from './decode';
+import { type Decoded, decoded } from './decode';
 import { highlight } from './highlight';
 import { language } from './language';
 
@@ -98,5 +98,30 @@ export function Decoder({ snippet }: { snippet: Decoded }) {
                 )}
             </div>
         </article>
+    );
+}
+
+/** All the decoded snippets, one at a time. */
+export function DecoderPicker() {
+    const [current, setCurrent] = useState(0);
+
+    return (
+        <div className="grid grid-cols-1 gap-3">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Choose a snippet">
+                {decoded.map((snippet, position) => (
+                    <Button
+                        key={snippet.title}
+                        size="sm"
+                        variant={position === current ? 'default' : 'outline'}
+                        aria-pressed={position === current}
+                        onClick={() => setCurrent(position)}
+                        className="h-auto py-1 whitespace-normal"
+                    >
+                        {position + 1}. {snippet.title}
+                    </Button>
+                ))}
+            </div>
+            <Decoder key={current} snippet={decoded[current]} />
+        </div>
     );
 }

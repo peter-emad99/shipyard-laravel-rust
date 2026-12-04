@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { CodeBlock, renderInlineCode } from '@/learn/CodeDrawer';
+import { CodeBlock, learningDrawer, renderInlineCode } from '@/learn/CodeDrawer';
 import {
     featuresOf,
     type FeatureStatus,
@@ -443,7 +443,7 @@ function ConceptDrawer({ concept, onClose }: { concept?: InertiaConcept; onClose
 
     return (
         <Sheet open={concept !== undefined} onOpenChange={(next) => !next && onClose()}>
-            <SheetContent className="w-full gap-0 sm:max-w-3xl">
+            <SheetContent className={learningDrawer}>
                 {concept && (
                     <>
                         <SheetHeader className="border-b px-6 py-4">

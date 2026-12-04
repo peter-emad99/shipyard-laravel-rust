@@ -85,7 +85,7 @@ npm run types:check && npm run check
 
 ### Learn Rust with it
 
-Open `/rust` for nine lessons on reading Rust and how it runs and thinks, coming from PHP and JavaScript, with a reference at `/rust/reference`. The exercises are in [`learn-rust/`](learn-rust/README.md), a small separate crate.
+Open `/rust` for fifteen lessons on reading Rust and how it runs and thinks, coming from PHP and JavaScript, with a reference at `/rust/reference`. The exercises are in [`learn-rust/`](learn-rust/README.md), a small separate crate.
 
 After changing any lesson content, or code that a lesson points at, run `npm run check:learning`. It runs every prediction, compiles every broken example, and checks every code reference still matches the source.
 

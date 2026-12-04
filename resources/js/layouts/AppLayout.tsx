@@ -2,11 +2,11 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     BarChart3,
     Bell,
-    CircleCheck,
     FolderKanban,
     GitCompareArrows,
     Lightbulb,
     GraduationCap,
+    Layers,
     LayoutDashboard,
     ListTodo,
     LogOut,
@@ -30,7 +30,8 @@ import { Switch } from '@/components/ui/switch';
 import { colorDot } from '@/lib/format';
 import { Explain } from '@/learn/Explain';
 import { lessonUrl, outline } from '@/learn/outline';
-import { useFinishedLessons } from '@/learn/useFinishedLessons';
+import { useProgress } from '@/learn/progress';
+import { StatusIcon } from '@/learn/StatusIcon';
 import { LearningProvider, useLearning } from '@/learn/LearningContext';
 import { cn } from 'cn';
 
@@ -149,8 +150,11 @@ function SidebarBody({ project: current }: { project?: string }) {
                             </NavLink>
                         </>
                     )}
-                    <NavLink href="/learn" icon={GraduationCap}>
+                    <NavLink href="/learn" icon={GraduationCap} exact>
                         Learning hub
+                    </NavLink>
+                    <NavLink href="/learn/inertia" icon={Layers}>
+                        Inertia concepts
                     </NavLink>
                     <NavLink href="/rust" icon={Lightbulb}>
                         Learn Rust
@@ -231,15 +235,19 @@ function NavLink({
     href,
     icon: Icon,
     badge,
+    exact = false,
     children,
 }: {
     href: string;
     icon: typeof Bell;
     badge?: ReactNode;
+    /** Don't mark it for pages below `href`, such as `/learn/inertia` under `/learn`. */
+    exact?: boolean;
     children: ReactNode;
 }) {
     const { url } = usePage();
-    const active = url === href || url.startsWith(`${href}/`) || url.startsWith(`${href}?`);
+    const path = url.split(/[?#]/)[0];
+    const active = path === href || (!exact && path.startsWith(`${href}/`));
 
     return (
         <PageLink
@@ -261,7 +269,7 @@ function NavLink({
 /** Nested under Learn Rust while you're in it. */
 function LessonLinks() {
     const path = usePage().url.split(/[?#]/)[0];
-    const { finished } = useFinishedLessons();
+    const { status } = useProgress();
 
     if (path !== '/rust' && !path.startsWith('/rust/')) return null;
 
@@ -279,12 +287,22 @@ function LessonLinks() {
                     >
                         <span className="tabular-nums">{index + 1}</span>
                         <span className="flex-1">{title}</span>
-                        {finished.includes(id) && (
-                            <CircleCheck className="size-3.5 text-emerald-600" aria-label="Finished" />
-                        )}
+                        {status(id) !== 'new' && <StatusIcon status={status(id)} className="size-3.5" />}
                     </PageLink>
                 </li>
             ))}
+            <li>
+                <PageLink
+                    href="/rust/tours"
+                    aria-current={path === '/rust/tours' ? 'page' : undefined}
+                    className={cn(
+                        'block rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground',
+                        path === '/rust/tours' && 'bg-accent font-medium text-foreground',
+                    )}
+                >
+                    Code tours
+                </PageLink>
+            </li>
             <li>
                 <PageLink
                     href="/rust/reference"

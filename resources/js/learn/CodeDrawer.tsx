@@ -4,18 +4,26 @@ import { useEffect, useState } from 'react';
 
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
+import { hubLessons } from './hubLinks';
+import { lessonUrl, outline } from './outline';
 import { SyntaxChips } from './SyntaxChips';
 import { highlight } from './highlight';
 import { type Lesson, lessons } from './lessons';
 import { topicById, type Topic } from './registry';
 import { type CodeRef, extractSnippet, languageOf, loadSource, type Snippet } from './source';
 
+/**
+ * Learning drawers are reading panes for code, so they get most of the screen. The sheet caps its
+ * right side at `sm:max-w-sm` with a `data-[side=right]` variant, so the override uses the same one.
+ */
+export const learningDrawer = 'gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[min(72rem,92vw)]';
+
 export function CodeDrawer({ topicId, onClose }: { topicId: string | null; onClose: () => void }) {
     const topic = topicId ? topicById.get(topicId) : undefined;
 
     return (
         <Sheet open={topic !== undefined} onOpenChange={(open) => !open && onClose()}>
-            <SheetContent className="w-full gap-0 sm:max-w-3xl">
+            <SheetContent className={learningDrawer}>
                 {topic && (
                     <>
                         <SheetHeader className="border-b px-6 py-4">
@@ -86,6 +94,20 @@ export function TopicSummary({ topic }: { topic: Topic }) {
                 <FeatureList title="Laravel for Rust" items={topic.laravel} tone="orange" />
                 <FeatureList title="Inertia" items={topic.inertia} tone="violet" />
             </div>
+            {hubLessons[topic.id]?.length ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="text-muted-foreground">Rust you need here:</span>
+                    {hubLessons[topic.id].map((id) => (
+                        <Link
+                            key={id}
+                            href={lessonUrl(id)}
+                            className="rounded-md border px-2 py-0.5 hover:border-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/40"
+                        >
+                            {outline[id]}
+                        </Link>
+                    ))}
+                </div>
+            ) : null}
             {topic.docs.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                     <BookOpen className="size-3.5 text-muted-foreground" />

@@ -89,3 +89,51 @@ path = "solutions/running.rs"
 [[test]]
 name = "solution_running_fix"
 path = "solutions/running_fix.rs"
+
+[[test]]
+name = "solution_modules"
+path = "solutions/modules.rs"
+
+[[test]]
+name = "solution_modules_fix"
+path = "solutions/modules_fix.rs"
+
+[[test]]
+name = "solution_iterators"
+path = "solutions/iterators.rs"
+
+[[test]]
+name = "solution_iterators_fix"
+path = "solutions/iterators_fix.rs"
+
+[[test]]
+name = "solution_macros"
+path = "solutions/macros.rs"
+
+[[test]]
+name = "solution_macros_fix"
+path = "solutions/macros_fix.rs"
+
+[[test]]
+name = "solution_idioms"
+path = "solutions/idioms.rs"
+
+[[test]]
+name = "solution_idioms_fix"
+path = "solutions/idioms_fix.rs"
+
+[[test]]
+name = "solution_testing"
+path = "solutions/testing.rs"
+
+[[test]]
+name = "solution_testing_fix"
+path = "solutions/testing_fix.rs"
+
+[[test]]
+name = "solution_reading"
+path = "solutions/reading.rs"
+
+[[test]]
+name = "solution_reading_fix"
+path = "solutions/reading_fix.rs"

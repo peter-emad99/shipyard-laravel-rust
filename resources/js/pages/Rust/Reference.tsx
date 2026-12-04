@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Code } from '@/learn/Code';
+import { CompilerMessages } from '@/learn/CompilerMessages';
 import { renderInlineCode } from '@/learn/CodeDrawer';
 import { ConceptCard } from '@/learn/ConceptCard';
 import { course } from '@/learn/course';
@@ -15,7 +15,6 @@ import { highlight } from '@/learn/highlight';
 import {
     chapters,
     compilerChecks,
-    compilerMessages,
     concepts,
     type Exercise,
     exercises,
@@ -129,30 +128,9 @@ export default function RustReference() {
             <Section
                 id="messages"
                 title="Compiler messages"
-                summary="The ones you’ll meet most. The compiler usually suggests a fix; this is what it means."
+                summary="The ones you’ll meet most, searchable by code or text. The compiler usually suggests a fix; this is what it means."
             >
-                <div className="rounded-xl border bg-card shadow-sm">
-                    <Table className="min-w-[720px]">
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead className="pl-4">Message</TableHead>
-                                <TableHead>What it means</TableHead>
-                                <TableHead>Usual fix</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {compilerMessages.map((row) => (
-                                <TableRow key={row.message} className="*:whitespace-normal">
-                                    <TableCell className="pl-4 font-mono text-xs">{row.message}</TableCell>
-                                    <TableCell className="text-muted-foreground">
-                                        {renderInlineCode(row.meaning)}
-                                    </TableCell>
-                                    <TableCell className="text-muted-foreground">{renderInlineCode(row.fix)}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </div>
+                <CompilerMessages />
             </Section>
 
             <p className="text-xs text-muted-foreground">

@@ -1,3 +1,4 @@
+import { moreLessons } from './course-more';
 import { outline } from './outline';
 import type { CodeRef } from './source';
 
@@ -59,11 +60,11 @@ export const course = {
         { name: 'Predict', text: 'Say what the code does before you see the answer. This is where the model forms.' },
         { name: 'Write', text: 'Exercises in `learn-rust/`, then a small change in the app.' },
     ],
-    short: 'Short on time? Syntax, How a program runs, Ownership, Errors and Async are enough to follow this app’s code.',
+    short: 'Short on time? The ★ reader track (Syntax, Modules, How a program runs, Ownership, Errors and Async) is enough to follow this app’s code.',
     tutor: 'I’m doing the “{title}” lesson. Don’t give me the solution. Here is my code and the compiler’s message. Ask me one question that leads me to the cause, then wait for my answer.',
 };
 
-export const lessons: Lesson[] = [
+const firstLessons: Lesson[] = [
     {
         id: 'syntax',
         title: outline.syntax,
@@ -283,7 +284,7 @@ let total = dbg!(a + b);`,
             ],
             path: 'src/http/handlers/task_attachments.rs',
         },
-        concepts: ['struct', 'impl', 'module', 'attribute', 'macro'],
+        concepts: ['struct', 'impl'],
         book: book('ch03-00-common-programming-concepts', 'Rust Book 3: Common concepts'),
     },
     {
@@ -915,7 +916,7 @@ note: consider changing this parameter type in function \`archive\` to borrow in
             ],
             path: 'src/actions/tasks.rs',
         },
-        concepts: ['move', 'borrow', 'clone', 'iterator'],
+        concepts: ['move', 'borrow', 'clone'],
         book: book('ch04-00-understanding-ownership', 'Rust Book 4: Ownership'),
     },
     {
@@ -1899,9 +1900,16 @@ help: to force the closure to take ownership of \`name\`, use the \`move\` keywo
             ],
             path: 'src/http/handlers/dashboard.rs',
         },
-        concepts: ['async', 'closure'],
+        concepts: ['async'],
         book: book('ch17-00-async-await', 'Rust Book 17: Async'),
     },
 ];
+
+/** Every lesson, in the order of `outline.ts`. */
+export const lessons: Lesson[] = (Object.keys(outline) as Lesson['id'][]).map((id) => {
+    const lesson = [...firstLessons, ...moreLessons].find((item) => item.id === id);
+    if (!lesson) throw new Error(`No lesson for ${id}`);
+    return lesson;
+});
 
 export const lessonFor = (concept: string) => lessons.find((lesson) => lesson.concepts.includes(concept));

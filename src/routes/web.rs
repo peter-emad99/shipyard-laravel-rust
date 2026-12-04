@@ -24,16 +24,22 @@ pub fn verified() -> MiddlewareGroup {
 }
 
 /// Their ids and titles in `resources/js/learn/outline.ts`...
-const LESSONS: [(&str, &str); 9] = [
+const LESSONS: [(&str, &str); 15] = [
     ("syntax", "Syntax: read any line"),
+    ("modules", "Modules, crates and Cargo"),
     ("running", "How a program runs"),
     ("memory", "Values and memory"),
     ("ownership", "Ownership and borrowing"),
+    ("iterators", "Iterators and closures"),
     ("lifetimes", "Lifetimes"),
     ("types", "Types as design"),
     ("errors", "Errors as values"),
     ("traits", "Traits and generics"),
+    ("macros", "Macros, for reading"),
+    ("idioms", "Idiomatic Rust"),
     ("async", "Async and shared state"),
+    ("testing", "Testing"),
+    ("reading", "Reading a codebase you didn’t write"),
 ];
 
 pub fn routes(route: &mut Router) {
@@ -57,6 +63,9 @@ pub fn routes(route: &mut Router) {
     route
         .inertia("/rust", "Rust/Index")
         .with_head(Head::new().title("Learn Rust"));
+    route
+        .inertia("/rust/tours", "Rust/Tours")
+        .with_head(Head::new().title("Code tours"));
     route
         .inertia("/rust/reference", "Rust/Reference")
         .with_head(Head::new().title("Rust reference"));

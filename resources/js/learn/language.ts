@@ -774,40 +774,194 @@ let rows = db::query!("select * from tasks where title = {title}");`,
     },
 ];
 
-export const compilerMessages: { message: string; meaning: string; fix: string }[] = [
+/** The messages you’ll meet most. `npm run check:learning` checks every code exists and every lesson id is real. */
+export interface CompilerMessage {
+    /** Rust’s error code; run `rustc --explain E0382` for the long version. Empty when there’s none. */
+    code: string;
+    message: string;
+    meaning: string;
+    fix: string;
+    lesson: string;
+}
+
+export const compilerMessages: CompilerMessage[] = [
     {
-        message: 'use of moved value',
+        code: 'E0382',
+        message: 'borrow of moved value / use of moved value',
         meaning: 'You gave it away, then used it again.',
-        fix: 'Lend it with `&`, reorder the code, or clone it.',
+        fix: 'Lend it with `&`, reorder the lines, or `.clone()` if two owners are really needed.',
+        lesson: 'ownership',
     },
     {
-        message: 'cannot borrow as mutable',
-        meaning: 'It isn’t `mut`, or someone else is reading it.',
-        fix: 'Add `mut`, or finish reading before changing.',
+        code: 'E0499',
+        message: 'cannot borrow `x` as mutable more than once at a time',
+        meaning: 'Two `&mut` loans of the same value are alive together.',
+        fix: 'Finish with the first loan before taking the second; often a smaller block `{ }` does it.',
+        lesson: 'ownership',
     },
     {
-        message: 'mismatched types: expected String, found &str',
-        meaning: 'Owned text is needed and you have borrowed text.',
-        fix: '`.to_string()`. The other way round, add `&`.',
+        code: 'E0502',
+        message: 'cannot borrow `x` as mutable because it is also borrowed as immutable',
+        meaning:
+            'Something is still reading it while you try to change it, for example pushing to a `Vec` while looping over it.',
+        fix: 'Collect what you need first, then change it.',
+        lesson: 'ownership',
     },
     {
-        message: 'the ? operator can only be used in a function that returns Result or Option',
-        meaning: 'This function has no way to return an error.',
-        fix: 'Change its return type.',
+        code: 'E0505',
+        message: 'cannot move out of `x` because it is borrowed',
+        meaning: 'You give the value away while a loan of it is still in use.',
+        fix: 'Use the loan up first, or clone before moving.',
+        lesson: 'ownership',
     },
     {
-        message: 'non-exhaustive patterns',
+        code: 'E0507',
+        message: 'cannot move out of `x` which is behind a shared reference',
+        meaning: 'You only have a loan, but the code tries to take the value (often a `String` field).',
+        fix: 'Borrow the field (`&task.title`), clone it, or use `.as_ref()` / `.as_deref()` on an `Option`.',
+        lesson: 'ownership',
+    },
+    {
+        code: 'E0596',
+        message: 'cannot borrow `x` as mutable, as it is not declared as mutable',
+        meaning: 'The variable isn’t `mut`, so nothing may change it.',
+        fix: 'Write `let mut x`, or take `&mut` in the function’s signature.',
+        lesson: 'ownership',
+    },
+    {
+        code: 'E0384',
+        message: 'cannot assign twice to immutable variable',
+        meaning: 'Variables can’t change unless they say `mut`.',
+        fix: 'Add `mut`, or use a new `let` (shadowing) if it’s really a new value.',
+        lesson: 'syntax',
+    },
+    {
+        code: 'E0308',
+        message: 'mismatched types',
+        meaning:
+            'A value of one type is used where another is expected. Often a stray `;` (found `()`), or `&str` where `String` is needed.',
+        fix: 'Remove the `;` on the last line, or convert: `.to_string()`, `&`, `Some(x)`, `.into()`.',
+        lesson: 'syntax',
+    },
+    {
+        code: 'E0425',
+        message: 'cannot find value `x` in this scope',
+        meaning: 'A typo, or the variable was declared inside a block that has ended.',
+        fix: 'Check the spelling and where it was declared.',
+        lesson: 'syntax',
+    },
+    {
+        code: 'E0061',
+        message: 'this function takes 2 arguments but 1 argument was supplied',
+        meaning: 'No default arguments and no optional arguments in Rust.',
+        fix: 'Pass every argument; for optional ones the function takes an `Option`.',
+        lesson: 'syntax',
+    },
+    {
+        code: 'E0594',
+        message: 'cannot assign to immutable static item',
+        meaning: 'A `static` is shared by every thread, so it can’t be changed directly.',
+        fix: 'Use an atomic or a `Mutex`, or better, the request context or the database.',
+        lesson: 'running',
+    },
+    {
+        code: 'E0106',
+        message: 'missing lifetime specifier',
+        meaning: 'A function returns a loan, and Rust can’t tell which argument it comes from.',
+        fix: "Name it with `'a`, or return an owned value such as `String`.",
+        lesson: 'lifetimes',
+    },
+    {
+        code: 'E0515',
+        message: 'cannot return reference to local variable',
+        meaning: 'The value is dropped when the function ends, so a loan of it would point at nothing.',
+        fix: 'Return the value itself instead of a reference.',
+        lesson: 'lifetimes',
+    },
+    {
+        code: 'E0597',
+        message: '`x` does not live long enough',
+        meaning: 'A loan is used after the value it points at was dropped.',
+        fix: 'Declare the value earlier (in an outer block), or own a copy.',
+        lesson: 'lifetimes',
+    },
+    {
+        code: 'E0716',
+        message: 'temporary value dropped while borrowed',
+        meaning:
+            'You borrowed from a value that was never stored in a variable, so it was dropped at the end of the line.',
+        fix: 'Put the value in a `let` first, then borrow from it.',
+        lesson: 'lifetimes',
+    },
+    {
+        code: 'E0004',
+        message: 'non-exhaustive patterns: `X` not covered',
         meaning: 'A `match` forgot a case.',
         fix: 'Decide what that case does. Don’t reach for `_` first.',
+        lesson: 'types',
     },
     {
-        message: 'the trait bound … is not satisfied',
-        meaning: 'The type lacks a promised ability.',
-        fix: 'Add a `derive` or an `impl`, or import the trait.',
+        code: 'E0282',
+        message: 'type annotations needed (E0283 when it’s `collect()`)',
+        meaning: 'Rust can’t work out a type, usually for `collect()` or `parse()`.',
+        fix: 'Write the type on the variable (`let ids: Vec<i64>`) or use the turbofish (`parse::<i64>()`).',
+        lesson: 'types',
     },
     {
+        code: 'E0277',
+        message:
+            'the trait bound `T: Trait` is not satisfied / the `?` operator can only be used in a function that returns `Result`',
+        meaning: 'The type lacks an ability something needs. For `?`, the function has no way to return an error.',
+        fix: 'Add a `derive` or an `impl`, or change the function to return `Result`.',
+        lesson: 'traits',
+    },
+    {
+        code: 'E0599',
+        message: 'no method named `x` found',
+        meaning: 'The type doesn’t have that method, or its trait isn’t imported.',
+        fix: 'Import the trait (`use …;`, often via the prelude) or add the bound `T: Trait`.',
+        lesson: 'traits',
+    },
+    {
+        code: 'E0373',
+        message: 'closure may outlive the current function, but it borrows `x`',
+        meaning: 'A closure or async block that runs later borrows a local variable.',
+        fix: 'Add `move` so it owns what it uses; clone first if you still need the value.',
+        lesson: 'async',
+    },
+    {
+        code: 'E0728',
+        message: '`await` is only allowed inside `async` functions and blocks',
+        meaning: 'Only async code can wait.',
+        fix: 'Make the function `async fn`, or wrap the code in `async { }`.',
+        lesson: 'async',
+    },
+    {
+        code: '',
         message: 'future cannot be sent between threads safely',
-        meaning: 'Something not thread-safe is held across an `.await`.',
-        fix: 'Drop it before the `.await`.',
+        meaning: 'Something not thread-safe (an `Rc`, a `std::sync::MutexGuard`) is held across an `.await`.',
+        fix: 'Drop it before the `.await`, often by closing a block `{ }` first.',
+        lesson: 'async',
+    },
+    {
+        code: 'E0433',
+        message: 'failed to resolve: use of undeclared type or module',
+        meaning: 'The name isn’t in scope in this file.',
+        fix: 'Add a `use` line, or write the full path (`crate::models::Task`).',
+        lesson: 'modules',
+    },
+    {
+        code: 'E0432',
+        message: 'unresolved import',
+        meaning: 'The path in a `use` line doesn’t exist, or a module isn’t declared with `mod`.',
+        fix: 'Check the path from `crate::`, and that the module is declared in its parent.',
+        lesson: 'modules',
+    },
+    {
+        code: 'E0603',
+        message: '`x` is private',
+        meaning: 'The item isn’t `pub`, so it can’t be used from outside its module.',
+        fix: 'Make it `pub` (or `pub(crate)`), or use a public function that exposes it.',
+        lesson: 'modules',
     },
 ];
