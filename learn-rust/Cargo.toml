@@ -1,0 +1,91 @@
+[package]
+name = "learn-rust"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Exercises for the Learn Rust lessons"
+
+[lib]
+path = "lib.rs"
+test = false
+doctest = false
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util", "time"] }
+
+# Its own workspace, so it never builds with the app.
+[workspace]
+
+# `tests/` is found automatically. The solutions are listed so they're tested too.
+
+[[test]]
+name = "solution_memory"
+path = "solutions/memory.rs"
+
+[[test]]
+name = "solution_memory_fix"
+path = "solutions/memory_fix.rs"
+
+[[test]]
+name = "solution_ownership"
+path = "solutions/ownership.rs"
+
+[[test]]
+name = "solution_ownership_fix"
+path = "solutions/ownership_fix.rs"
+
+[[test]]
+name = "solution_lifetimes"
+path = "solutions/lifetimes.rs"
+
+[[test]]
+name = "solution_lifetimes_fix"
+path = "solutions/lifetimes_fix.rs"
+
+[[test]]
+name = "solution_types"
+path = "solutions/types.rs"
+
+[[test]]
+name = "solution_types_fix"
+path = "solutions/types_fix.rs"
+
+[[test]]
+name = "solution_errors"
+path = "solutions/errors.rs"
+
+[[test]]
+name = "solution_errors_fix"
+path = "solutions/errors_fix.rs"
+
+[[test]]
+name = "solution_traits"
+path = "solutions/traits.rs"
+
+[[test]]
+name = "solution_traits_fix"
+path = "solutions/traits_fix.rs"
+
+[[test]]
+name = "solution_async"
+path = "solutions/async.rs"
+
+[[test]]
+name = "solution_async_fix"
+path = "solutions/async_fix.rs"
+
+[[test]]
+name = "solution_syntax"
+path = "solutions/syntax.rs"
+
+[[test]]
+name = "solution_syntax_fix"
+path = "solutions/syntax_fix.rs"
+
+[[test]]
+name = "solution_running"
+path = "solutions/running.rs"
+
+[[test]]
+name = "solution_running_fix"
+path = "solutions/running_fix.rs"

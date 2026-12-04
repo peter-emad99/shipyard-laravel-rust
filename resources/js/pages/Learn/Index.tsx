@@ -6,7 +6,7 @@ import {
     Code2,
     FileCode,
     GraduationCap,
-    Languages,
+    Lightbulb,
     LayoutGrid,
     Search,
 } from 'lucide-react';
@@ -21,7 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { renderInlineCode } from '@/learn/CodeDrawer';
-import { language } from '@/learn/language';
+import { course } from '@/learn/course';
 import { useLearning } from '@/learn/LearningContext';
 import { lessons } from '@/learn/lessons';
 import { type FeatureRow, featureMatrix, type Topic, topicById, topics } from '@/learn/registry';
@@ -79,8 +79,8 @@ export default function LearnIndex() {
                 }
                 actions={
                     <div className="flex flex-wrap gap-2">
-                        <Button nativeButton={false} render={<PageLink href="/language" />}>
-                            <Languages /> {language.name} basics
+                        <Button nativeButton={false} render={<PageLink href="/rust" />}>
+                            <Lightbulb /> {course.title}
                         </Button>
                         <Button variant="outline" nativeButton={false} render={<PageLink href="/compare" />}>
                             <ArrowRightLeft /> Compare with Laravel PHP

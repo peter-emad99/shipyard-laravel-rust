@@ -83,6 +83,10 @@ cargo run -- migrate:fresh --seed   # reset the demo data
 npm run types:check && npm run check
 ```
 
+### Learn Rust with it
+
+Open `/rust` for nine lessons on reading Rust and how it runs and thinks, coming from PHP and JavaScript, with a reference at `/rust/reference`. The exercises are in [`learn-rust/`](learn-rust/README.md), a small separate crate.
+
 ### Troubleshooting
 
 - **"Address already in use" on 8000 or 8080:** the Docker setup is still running. Stop it with `docker compose down`.

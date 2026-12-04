@@ -14,6 +14,10 @@ const TS_KEYWORDS = new Set(
 const TOKEN =
     /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|(#!?\[[^\]\n]*\]?)|(\b[A-Za-z_][A-Za-z0-9_]*!)|(\b\d[\d_.]*\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
 
+// In Rust a single quote starts a character (`'x'`) or a lifetime (`'a`), never a longer string.
+const RUST_TOKEN =
+    /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\\n]|\\[^'\n]+|\\')')|(#!?\[[^\]\n]*\]?|'[A-Za-z_]\w*)|(\b[A-Za-z_][A-Za-z0-9_]*!)|(\b\d[\d_.]*\b)|(\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+
 /** A deliberately tiny highlighter: comments, strings, attributes, macros, keywords, and types. */
 export function highlight(code: string, language: string): ReactNode[] {
     const keywords = language === 'rust' ? RUST_KEYWORDS : TS_KEYWORDS;
@@ -21,7 +25,7 @@ export function highlight(code: string, language: string): ReactNode[] {
     let last = 0;
     let key = 0;
 
-    for (const match of code.matchAll(TOKEN)) {
+    for (const match of code.matchAll(language === 'rust' ? RUST_TOKEN : TOKEN)) {
         const index = match.index ?? 0;
         if (index > last) out.push(code.slice(last, index));
         const [text, comment, string, attribute, macro, number, word] = match;

@@ -236,7 +236,6 @@ task.title;            // error: use of moved value`,
                 explain: [
                     'Many readers may borrow at once, or one writer. Never both.',
                     'So code that holds a `&Project` knows nobody is changing it underneath.',
-                    "A lifetime such as `&'a str` names how long the loan lasts. `'static` means it’s valid for the whole program. You’ll mostly just read past these.",
                 ],
                 php: 'Not like PHP’s `&$x`: a Rust `&` can’t change the value.',
                 example: `fn title(task: &Task) -> &str { &task.title }      // reads
@@ -248,6 +247,29 @@ rename(&mut task); // the caller has to agree: you can see it here`,
                     path: 'src/models/project.rs',
                     anchor: 'async fn creating(project: &mut Draft<Self>)',
                     note: 'The hook may change the draft before it’s saved.',
+                },
+            },
+            {
+                id: 'lifetime',
+                title: 'Lifetimes',
+                idea: "A name such as `'a` says which argument a returned loan looks into.",
+                explain: [
+                    'It does nothing while the program runs. It connects loans, so the compiler can check that the owner is still there.',
+                    'With one borrowed argument, or `&self`, the compiler fills it in. You mostly read past them.',
+                    "`&'static str` is valid until the program ends: a literal. `Field<'_>` means there’s a loan inside.",
+                ],
+                php: 'No equivalent. PHP keeps a value alive while anyone has it.',
+                example: `fn longer<'a>(a: &'a str, b: &'a str) -> &'a str {
+    if b.len() > a.len() { b } else { a }
+}`,
+                check: [
+                    'A struct full of lifetimes is hard to use. Would owned fields do?',
+                    'A function that makes new text returns `String`. No lifetime can change that.',
+                ],
+                ref: {
+                    path: 'src/support/rules.rs',
+                    anchor: 'impl ValidationRule for AttachmentFile',
+                    note: 'The `Field` borrows the submitted value.',
                 },
             },
             {
@@ -329,6 +351,28 @@ impl Notify for User {}`,
                 },
             },
             {
+                id: 'dyn',
+                title: 'dyn and Box',
+                idea: '`dyn Trait` is “some type with these abilities, known only while running”.',
+                explain: [
+                    '`impl Trait` is one type, fixed while compiling. `dyn Trait` is looked up while running.',
+                    'Its size isn’t known, so it always sits behind a pointer: `&dyn`, `Box<dyn …>`, `Arc<dyn …>`.',
+                    '`Box<T>` puts a value on the heap and owns it. `Arc<T>` does too, with many owners.',
+                ],
+                php: 'Type-hinting an interface. In PHP every method call works like `dyn`.',
+                example: `let all: Vec<Box<dyn Notifier>> = vec![
+    Box::new(Email),
+    Box::new(Sms { sender }),
+];`,
+                check: ['Is the set of types fixed and ours? An enum is simpler than `dyn`.'],
+                ref: {
+                    path: 'src/services/file_scanner.rs',
+                    anchor: '#[singleton(as = dyn FileScanner)]',
+                    lines: 4,
+                    note: 'The one line that decides which scanner the app uses.',
+                },
+            },
+            {
                 id: 'closure',
                 title: 'Closures',
                 idea: '`|x| …` is a small function without a name.',
@@ -401,6 +445,30 @@ impl Notify for User {}`,
                     path: 'src/http/handlers/auth/session.rs',
                     anchor: 'pub async fn store(auth: Auth<User>',
                     note: 'Find each way out of this function.',
+                },
+            },
+            {
+                id: 'from',
+                title: 'From, into and ?',
+                idea: '`impl From<A> for B` says how an A becomes a B. `.into()` and `?` both use it.',
+                explain: [
+                    '`?` calls it on the error, so one function can meet many kinds of error and return one.',
+                    '`#[from]` in a `thiserror` enum writes it for you.',
+                    '`impl Into<String>` as an argument accepts `"text"` and `String`.',
+                ],
+                php: 'Like a named constructor `fromUser()`, except the language calls it for you.',
+                example: `impl From<ParseIntError> for TaskError {
+    fn from(error: ParseIntError) -> Self {
+        Self::BadNumber(error)
+    }
+}
+
+let hours: i64 = text.parse()?; // converted on the way out`,
+                check: ['Does a conversion lose the reason for a failure?'],
+                ref: {
+                    path: 'src/models/user.rs',
+                    anchor: 'impl From<&User> for Address',
+                    note: '`Some(self.into())`, a few lines below, uses it.',
                 },
             },
             {

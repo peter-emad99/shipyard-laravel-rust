@@ -60,8 +60,19 @@ async fn the_comparison_is_public(app: Application) {
 }
 
 #[laravel::test]
-async fn the_language_basics_are_public(app: Application) {
-    app.get("/language").await.assert_inertia().component("Language/Index");
+async fn the_rust_reference_is_public(app: Application) {
+    app.get("/rust/reference")
+        .await
+        .assert_inertia()
+        .component("Rust/Reference");
+    app.get("/language").await.assert_redirect_to("/rust/reference");
+}
+
+#[laravel::test]
+async fn the_lessons_are_public(app: Application) {
+    app.get("/rust").await.assert_inertia().component("Rust/Index");
+    app.get("/rust/ownership").await.assert_inertia().component("Rust/Show");
+    app.get("/rust/unknown").await.assert_not_found();
 }
 
 #[laravel::test]

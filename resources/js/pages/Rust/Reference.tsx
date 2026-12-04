@@ -1,39 +1,42 @@
-import { Check, Code2, Eye, GraduationCap, ShieldCheck, UserCheck } from 'lucide-react';
+import { Check, Eye, Lightbulb, ShieldCheck, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 
 import { PageHeader } from '@/components/PageHeader';
 import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { CodeBlock, renderInlineCode } from '@/learn/CodeDrawer';
+import { Code } from '@/learn/Code';
+import { renderInlineCode } from '@/learn/CodeDrawer';
+import { ConceptCard } from '@/learn/ConceptCard';
+import { course } from '@/learn/course';
+import { Symbols } from '@/learn/Symbols';
 import { highlight } from '@/learn/highlight';
 import {
     chapters,
     compilerChecks,
     compilerMessages,
-    type Concept,
     concepts,
     type Exercise,
     exercises,
     language,
-    mindset,
     walkthrough,
     yourChecks,
 } from '@/learn/language';
 
 const sections = [
-    { id: 'mindset', title: 'How it thinks' },
+    { id: 'symbols', title: 'Symbols' },
+    { id: 'checks', title: 'What to check' },
     ...chapters.map(({ id, title }) => ({ id, title })),
     { id: 'walkthrough', title: 'Read a function' },
     { id: 'review', title: 'Review practice' },
     { id: 'messages', title: 'Compiler messages' },
 ];
 
-export default function LanguageIndex() {
+export default function RustReference() {
     return (
         <>
             <PageHeader
-                title={`${language.name} basics`}
+                title={`${language.name} reference`}
                 description={<span className="block max-w-3xl">{language.intro}</span>}
                 actions={
                     <div className="flex flex-wrap gap-2">
@@ -44,8 +47,8 @@ export default function LanguageIndex() {
                         >
                             {language.book.label}
                         </Button>
-                        <Button nativeButton={false} render={<PageLink href="/learn" />}>
-                            <GraduationCap /> Learning hub
+                        <Button nativeButton={false} render={<PageLink href="/rust" />}>
+                            <Lightbulb /> {course.title}
                         </Button>
                     </div>
                 }
@@ -59,18 +62,15 @@ export default function LanguageIndex() {
                 ))}
             </nav>
 
-            <Section id="mindset" title="How it thinks" summary="Six ideas to know before reading any code.">
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                    {mindset.map((item) => (
-                        <div
-                            key={item.title}
-                            className="grid content-start gap-1 rounded-xl border bg-card p-4 shadow-sm"
-                        >
-                            <h3 className="font-medium">{renderInlineCode(item.title)}</h3>
-                            <p className="text-sm text-muted-foreground">{renderInlineCode(item.text)}</p>
-                        </div>
-                    ))}
-                </div>
+            <Section id="symbols" title="Symbols" summary="Every mark you’ll meet, and how to read it aloud.">
+                <Symbols />
+            </Section>
+
+            <Section
+                id="checks"
+                title="What to check"
+                summary="What the compiler has already proved, and what’s left for you."
+            >
                 <div className="grid gap-3 md:grid-cols-2">
                     <Checks icon={ShieldCheck} title="The compiler checks" items={compilerChecks} />
                     <Checks icon={UserCheck} title="You still check" items={yourChecks} />
@@ -193,47 +193,6 @@ function Checks({ icon: Icon, title, items }: { icon: typeof Check; title: strin
     );
 }
 
-function ConceptCard({ concept }: { concept: Concept }) {
-    const [open, setOpen] = useState(false);
-
-    return (
-        <article id={concept.id} className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 shadow-sm">
-            <div>
-                <h3 className="font-medium">{concept.title}</h3>
-                <p className="text-sm">{renderInlineCode(concept.idea)}</p>
-            </div>
-            <Code code={concept.example} />
-            <ul className="grid list-disc gap-1 pl-5 text-sm text-muted-foreground">
-                {concept.explain.map((line) => (
-                    <li key={line}>{renderInlineCode(line)}</li>
-                ))}
-            </ul>
-            <p className="text-sm text-muted-foreground">
-                <span className="font-medium text-foreground">Coming from PHP: </span>
-                {renderInlineCode(concept.php)}
-            </p>
-            <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
-                <p className="font-medium">When reviewing</p>
-                <ul className="grid list-disc gap-1 pl-5">
-                    {concept.check.map((line) => (
-                        <li key={line}>{renderInlineCode(line)}</li>
-                    ))}
-                </ul>
-            </div>
-            <Button
-                variant="outline"
-                size="sm"
-                className="self-start"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-            >
-                <Code2 /> {open ? 'Hide the app’s code' : 'See it in this app'}
-            </Button>
-            {open && <CodeBlock codeRef={concept.ref} />}
-        </article>
-    );
-}
-
 function ExerciseCard({ exercise }: { exercise: Exercise }) {
     const [open, setOpen] = useState(false);
 
@@ -250,13 +209,5 @@ function ExerciseCard({ exercise }: { exercise: Exercise }) {
                 </Button>
             )}
         </article>
-    );
-}
-
-function Code({ code }: { code: string }) {
-    return (
-        <pre className="overflow-x-auto rounded-lg bg-zinc-950 p-3 text-xs leading-relaxed text-zinc-100">
-            <code>{highlight(code, language.code)}</code>
-        </pre>
     );
 }

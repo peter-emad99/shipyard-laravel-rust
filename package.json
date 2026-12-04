@@ -3,6 +3,7 @@
     "type": "module",
     "scripts": {
         "dev": "concurrently --kill-others --names server,queue,reverb,schedule,vite --prefix-colors blue,green,yellow,cyan,magenta \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:reverb\" \"npm run dev:schedule\" \"npm run dev:vite\"",
+        "serve": "SERVER_PORT=8004 APP_URL=http://localhost:8004 npm run dev",
         "dev:server": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run\"",
         "dev:queue": "nodemon --watch src --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run --quiet -- queue:work --queue default,webhooks,exports\"",
         "dev:reverb": "cargo run --quiet -- reverb:start",

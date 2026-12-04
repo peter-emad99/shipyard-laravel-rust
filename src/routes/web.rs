@@ -23,6 +23,19 @@ pub fn verified() -> MiddlewareGroup {
         .with(remember_actor)
 }
 
+/// Their ids and titles in `resources/js/learn/outline.ts`...
+const LESSONS: [(&str, &str); 9] = [
+    ("syntax", "Syntax: read any line"),
+    ("running", "How a program runs"),
+    ("memory", "Values and memory"),
+    ("ownership", "Ownership and borrowing"),
+    ("lifetimes", "Lifetimes"),
+    ("types", "Types as design"),
+    ("errors", "Errors as values"),
+    ("traits", "Traits and generics"),
+    ("async", "Async and shared state"),
+];
+
 pub fn routes(route: &mut Router) {
     route
         .get("/", welcome::show)
@@ -39,10 +52,19 @@ pub fn routes(route: &mut Router) {
         .inertia("/compare", "Compare/Index")
         .with_head(Head::new().title("Laravel PHP and Rust"));
     route
-        .inertia("/language", "Language/Index")
-        .with_head(Head::new().title("Rust basics"));
+        .inertia("/rust", "Rust/Index")
+        .with_head(Head::new().title("Learn Rust"));
+    route
+        .inertia("/rust/reference", "Rust/Reference")
+        .with_head(Head::new().title("Rust reference"));
+    for (id, title) in LESSONS {
+        route
+            .inertia(&format!("/rust/{id}"), "Rust/Show")
+            .with_head(Head::new().title(title));
+    }
     route.get("/help", help::show);
     route.permanent_redirect("/docs", "/learn");
+    route.permanent_redirect("/language", "/rust/reference");
 
     guest_routes(route);
     account_routes(route);

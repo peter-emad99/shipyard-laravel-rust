@@ -1,0 +1,25 @@
+{
+    "$schema": "https://t3.codes/schema/t3.json",
+    "iconPath": "public/favicon.svg",
+    "scripts": [
+        {
+            "name": "Dev",
+            "command": "npm run dev",
+            "icon": "play",
+            "stopOnSettle": true,
+            "previewUrl": "http://localhost:8000",
+            "autoOpenPreview": true
+        },
+        {
+            "name": "Serve 8004",
+            "command": "npm run serve",
+            "icon": "play",
+            "stopOnSettle": true,
+            "previewUrl": "http://localhost:8004",
+            "autoOpenPreview": true
+        },
+        { "name": "Test", "command": "cargo test", "icon": "test" },
+        { "name": "Check", "command": "npm run types:check && npm run check", "icon": "lint" },
+        { "name": "Build", "command": "npm run build && cargo build", "icon": "build" }
+    ]
+}

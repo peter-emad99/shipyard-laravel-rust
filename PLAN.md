@@ -8,7 +8,7 @@ Goal: finish Shipyard as a demo of Laravel for Rust and Inertia, then port it to
 - [x] Reports with CTEs, window functions, and daily snapshots
 - [x] Project table and board, inline add, New project dialog, shadcn components
 - [x] Optimistic updates, async visits, and a steady project page
-- [x] Rust basics page (`/language`)
+- [x] Rust basics page (now `/rust/reference`)
 
 ## Next: features not used yet
 
@@ -28,6 +28,8 @@ Each step is built, tested, added to the Learning hub, then committed and pushed
 12. [x] **Cache, services, tracing**: `cache::flexible`, background tasks, a swappable service, custom spans
 13. [x] **Final check**: compare every docs heading with the code, update the feature matrix, remove false claims
 
+14. [x] **Learn Rust**: lessons (`/rust`) and exercises (`learn-rust/`)
+
 ## Left out
 
 - Precognition: laravel-rust 0.1.4 has no server support
@@ -39,4 +41,4 @@ Each step is built, tested, added to the Learning hub, then committed and pushed
 
 1. [ ] Install Go 1.27 (1.26.5 is installed). Laravel for Go is in beta.
 2. [ ] Reuse the React pages; port the backend one area at a time with its tests
-3. [ ] Replace `resources/js/learn/language.ts`, lessons, and code references with Go ones
+3. [ ] Replace `resources/js/learn/language.ts`, `course.ts` and `learn-rust/`, lessons, and code references with Go ones

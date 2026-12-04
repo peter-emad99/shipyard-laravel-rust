@@ -2,9 +2,10 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import {
     BarChart3,
     Bell,
+    CircleCheck,
     FolderKanban,
     GitCompareArrows,
-    Languages,
+    Lightbulb,
     GraduationCap,
     LayoutDashboard,
     ListTodo,
@@ -26,6 +27,8 @@ import { Toaster } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
 import { colorDot } from '@/lib/format';
 import { Explain } from '@/learn/Explain';
+import { lessonUrl, outline } from '@/learn/outline';
+import { useFinishedLessons } from '@/learn/useFinishedLessons';
 import { LearningProvider, useLearning } from '@/learn/LearningContext';
 import { cn } from 'cn';
 
@@ -60,7 +63,7 @@ function Shell({ children, project: current }: { children: ReactNode; project?: 
             )}
 
             <div className="mx-auto flex max-w-[1400px] gap-6 px-4 py-4 lg:px-6">
-                <aside className="sticky top-4 hidden h-[calc(100vh-2rem)] w-60 shrink-0 flex-col gap-6 lg:flex">
+                <aside className="sticky top-4 -mx-2 hidden h-[calc(100vh-2rem)] w-64 shrink-0 flex-col gap-6 overflow-y-auto px-2 pb-2 lg:flex">
                     <Link href={user ? '/dashboard' : '/'} className="flex items-center gap-2 px-2 pt-1">
                         <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-500 text-sm font-bold text-white shadow">
                             ⚓
@@ -104,9 +107,10 @@ function Shell({ children, project: current }: { children: ReactNode; project?: 
                             <NavLink href="/learn" icon={GraduationCap}>
                                 Learning hub
                             </NavLink>
-                            <NavLink href="/language" icon={Languages}>
-                                Rust basics
+                            <NavLink href="/rust" icon={Lightbulb}>
+                                Learn Rust
                             </NavLink>
+                            <LessonLinks />
                             <NavLink href="/compare" icon={GitCompareArrows}>
                                 PHP vs Rust
                             </NavLink>
@@ -220,6 +224,49 @@ function NavLink({
     );
 }
 
+/** Nested under Learn Rust while you're in it. */
+function LessonLinks() {
+    const path = usePage().url.split(/[?#]/)[0];
+    const { finished } = useFinishedLessons();
+
+    if (path !== '/rust' && !path.startsWith('/rust/')) return null;
+
+    return (
+        <ol className="mb-1 ml-4 grid gap-0.5 border-l pl-2">
+            {Object.entries(outline).map(([id, title], index) => (
+                <li key={id}>
+                    <PageLink
+                        href={lessonUrl(id)}
+                        aria-current={path === lessonUrl(id) ? 'page' : undefined}
+                        className={cn(
+                            'flex items-center gap-2 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground',
+                            path === lessonUrl(id) && 'bg-accent font-medium text-foreground',
+                        )}
+                    >
+                        <span className="tabular-nums">{index + 1}</span>
+                        <span className="flex-1">{title}</span>
+                        {finished.includes(id) && (
+                            <CircleCheck className="size-3.5 text-emerald-600" aria-label="Finished" />
+                        )}
+                    </PageLink>
+                </li>
+            ))}
+            <li>
+                <PageLink
+                    href="/rust/reference"
+                    aria-current={path === '/rust/reference' ? 'page' : undefined}
+                    className={cn(
+                        'block rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground',
+                        path === '/rust/reference' && 'bg-accent font-medium text-foreground',
+                    )}
+                >
+                    Reference
+                </PageLink>
+            </li>
+        </ol>
+    );
+}
+
 function UnreadBadge({ count }: { count?: number }) {
     if (!count) return null;
 
@@ -270,14 +317,14 @@ function MobileNav() {
               ['/reports', 'Reports'],
               ['/search', 'Search'],
               ['/learn', 'Learn'],
-              ['/language', 'Rust basics'],
+              ['/rust', 'Learn Rust'],
               ['/compare', 'PHP vs Rust'],
               ['/profile', 'Profile'],
           ]
         : [
               ['/login', 'Log in'],
               ['/learn', 'Learn'],
-              ['/language', 'Rust basics'],
+              ['/rust', 'Learn Rust'],
               ['/compare', 'PHP vs Rust'],
           ];
 
