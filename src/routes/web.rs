@@ -49,6 +49,9 @@ pub fn routes(route: &mut Router) {
         .inertia("/learn", "Learn/Index")
         .with_head(Head::new().title("Learning hub"));
     route
+        .inertia("/learn/inertia", "Learn/Inertia")
+        .with_head(Head::new().title("Inertia, concept by concept"));
+    route
         .inertia("/compare", "Compare/Index")
         .with_head(Head::new().title("Laravel PHP and Rust"));
     route

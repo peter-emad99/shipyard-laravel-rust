@@ -9,5 +9,10 @@ declare module '@inertiajs/core' {
             toast?: string;
             api_token?: string;
         };
+        /** Read by `AppLayout`. */
+        layoutProps: {
+            project?: string;
+            wide?: boolean;
+        };
     }
 }

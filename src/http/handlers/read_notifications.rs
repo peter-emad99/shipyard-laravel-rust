@@ -10,7 +10,7 @@ pub async fn store(Authenticated(user): Authenticated<User>) -> laravel::Result<
     })
     .await?;
 
-    InboxUpdated { user_id: user.id }.dispatch().await?;
+    InboxUpdated::for_user(user.id).await?.dispatch().await?;
 
     Ok(Redirect::back())
 }

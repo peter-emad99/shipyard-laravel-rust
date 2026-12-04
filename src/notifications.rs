@@ -33,7 +33,7 @@ impl Inbox {
         })
         .await?;
 
-        InboxUpdated { user_id }.dispatch().await?;
+        InboxUpdated::for_user(user_id).await?.dispatch().await?;
 
         Ok(())
     }

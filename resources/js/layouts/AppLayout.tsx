@@ -1,4 +1,4 @@
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     BarChart3,
     Bell,
@@ -11,18 +11,20 @@ import {
     ListTodo,
     LogOut,
     Megaphone,
+    Menu,
     Search,
     Settings,
     Shield,
     ToggleRight,
     Users,
 } from 'lucide-react';
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 import { toast } from 'sonner';
 
 import { PageLink } from '@/components/PageLink';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
 import { colorDot } from '@/lib/format';
@@ -32,22 +34,35 @@ import { useFinishedLessons } from '@/learn/useFinishedLessons';
 import { LearningProvider, useLearning } from '@/learn/LearningContext';
 import { cn } from 'cn';
 
-/** `project` is a layout prop: pages inside a project say which one, and the sidebar marks it. */
-export default function AppLayout({ children, project }: { children: ReactNode; project?: string }) {
+/**
+ * Layout props. `project` comes from a page's `layout` callback: pages inside a project say which one, and
+ * the sidebar marks it. `wide` is set at run time with `setLayoutProps` (the Kanban board), and resets
+ * on the next page.
+ */
+export default function AppLayout({
+    children,
+    project,
+    wide,
+}: {
+    children: ReactNode;
+    project?: string;
+    wide?: boolean;
+}) {
     return (
         <LearningProvider>
             <Head>
                 <meta head-key="theme-color" name="theme-color" content="#7c3aed" />
             </Head>
-            <Shell project={project}>{children}</Shell>
+            <Shell project={project} wide={wide}>
+                {children}
+            </Shell>
         </LearningProvider>
     );
 }
 
-function Shell({ children, project: current }: { children: ReactNode; project?: string }) {
+function Shell({ children, project: current, wide }: { children: ReactNode; project?: string; wide?: boolean }) {
     const { props } = usePage();
-    const { auth, features, recent_projects, unread } = props;
-    const user = auth.user;
+    const { auth, features } = props;
 
     useTheme(auth.preferences?.theme ?? 'system');
 
@@ -62,127 +77,15 @@ function Shell({ children, project: current }: { children: ReactNode; project?: 
                 </Explain>
             )}
 
-            <div className="mx-auto flex max-w-[1400px] gap-6 px-4 py-4 lg:px-6">
+            <div className={cn('mx-auto flex gap-6 px-4 py-4 lg:px-6', wide ? 'max-w-none' : 'max-w-[1400px]')}>
                 <aside className="sticky top-4 -mx-2 hidden h-[calc(100vh-2rem)] w-64 shrink-0 flex-col gap-6 overflow-y-auto px-2 pb-2 lg:flex">
-                    <Link href={user ? '/dashboard' : '/'} className="flex items-center gap-2 px-2 pt-1">
-                        <span className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-500 text-sm font-bold text-white shadow">
-                            ⚓
-                        </span>
-                        <span className="text-lg font-semibold tracking-tight">{props.name}</span>
-                    </Link>
-
-                    <Explain id="layout.nav">
-                        <nav className="grid gap-0.5">
-                            {user ? (
-                                <>
-                                    <NavLink href="/dashboard" icon={LayoutDashboard}>
-                                        Dashboard
-                                    </NavLink>
-                                    <NavLink href="/projects" icon={FolderKanban}>
-                                        Projects
-                                    </NavLink>
-                                    <NavLink href="/tasks" icon={ListTodo}>
-                                        My tasks
-                                    </NavLink>
-                                    <NavLink href="/notifications" icon={Bell} badge={<UnreadBadge count={unread} />}>
-                                        Inbox
-                                    </NavLink>
-                                    <NavLink href="/reports" icon={BarChart3}>
-                                        Reports
-                                    </NavLink>
-                                    <NavLink href="/search" icon={Search}>
-                                        Search
-                                    </NavLink>
-                                </>
-                            ) : (
-                                <>
-                                    <NavLink href="/login" icon={LogOut}>
-                                        Log in
-                                    </NavLink>
-                                    <NavLink href="/register" icon={Users}>
-                                        Create account
-                                    </NavLink>
-                                </>
-                            )}
-                            <NavLink href="/learn" icon={GraduationCap}>
-                                Learning hub
-                            </NavLink>
-                            <NavLink href="/rust" icon={Lightbulb}>
-                                Learn Rust
-                            </NavLink>
-                            <LessonLinks />
-                            <NavLink href="/compare" icon={GitCompareArrows}>
-                                PHP vs Rust
-                            </NavLink>
-                            {auth.is_admin && (
-                                <>
-                                    <p className="mt-4 px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                                        Admin
-                                    </p>
-                                    <NavLink href="/admin/features" icon={ToggleRight}>
-                                        Feature flags
-                                    </NavLink>
-                                    <NavLink href="/admin/users" icon={Shield}>
-                                        Users
-                                    </NavLink>
-                                </>
-                            )}
-                        </nav>
-                    </Explain>
-
-                    {recent_projects && recent_projects.length > 0 && (
-                        <div className="grid gap-1">
-                            <p className="px-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                                Recent
-                            </p>
-                            {recent_projects.map((project) => (
-                                <PageLink
-                                    key={project.slug}
-                                    href={`/projects/${project.slug}`}
-                                    aria-current={project.slug === current ? 'true' : undefined}
-                                    className={cn(
-                                        'flex items-center gap-2 truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent',
-                                        project.slug === current && 'bg-accent font-medium',
-                                    )}
-                                >
-                                    <span className={cn('size-2 shrink-0 rounded-full', colorDot[project.color])} />
-                                    <span className="truncate">{project.name}</span>
-                                </PageLink>
-                            ))}
-                        </div>
-                    )}
-
-                    <div className="mt-auto grid gap-2">
-                        <LearningToggle />
-                        {user && (
-                            <Explain id="layout.shared">
-                                <div className="flex items-center gap-2 rounded-lg border bg-card p-2">
-                                    <Avatar user={user} className="size-8" />
-                                    <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-medium">{user.name}</p>
-                                        <p className="truncate text-xs text-muted-foreground">{user.email}</p>
-                                    </div>
-                                    <Link href="/profile" className="rounded p-1 hover:bg-accent" title="Profile">
-                                        <Settings className="size-4" />
-                                    </Link>
-                                    <Link
-                                        href="/logout"
-                                        method="post"
-                                        as="button"
-                                        className="rounded p-1 hover:bg-accent"
-                                        title="Log out"
-                                    >
-                                        <LogOut className="size-4" />
-                                    </Link>
-                                </div>
-                            </Explain>
-                        )}
-                    </div>
+                    <SidebarBrand className="px-2 pt-1" />
+                    <SidebarBody project={current} />
                 </aside>
 
                 <div className="min-w-0 flex-1">
-                    <MobileNav />
-                    <main data-page-content className="grid grid-cols-1 gap-6 pb-16">
+                    <MobileNav project={current} />
+                    <main data-page-content tabIndex={-1} className="grid grid-cols-1 gap-6 pb-16 outline-none">
                         {children}
                     </main>
                 </div>
@@ -191,6 +94,136 @@ function Shell({ children, project: current }: { children: ReactNode; project?: 
             <FlashToasts status={props.status} />
             <Toaster theme={auth.preferences?.theme ?? 'system'} />
         </div>
+    );
+}
+
+function SidebarBrand({ className }: { className?: string }) {
+    const { auth, name } = usePage().props;
+
+    return (
+        <Link href={auth.user ? '/dashboard' : '/'} className={cn('flex items-center gap-2', className)}>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-500 text-sm font-bold text-white shadow">
+                ⚓
+            </span>
+            <span className="truncate text-lg font-semibold tracking-tight">{name}</span>
+        </Link>
+    );
+}
+
+function SidebarBody({ project: current }: { project?: string }) {
+    const { auth, recent_projects, unread } = usePage().props;
+    const user = auth.user;
+
+    return (
+        <>
+            <Explain id="layout.nav">
+                <nav className="grid gap-0.5">
+                    {user ? (
+                        <>
+                            <NavLink href="/dashboard" icon={LayoutDashboard}>
+                                Dashboard
+                            </NavLink>
+                            <NavLink href="/projects" icon={FolderKanban}>
+                                Projects
+                            </NavLink>
+                            <NavLink href="/tasks" icon={ListTodo}>
+                                My tasks
+                            </NavLink>
+                            <NavLink href="/notifications" icon={Bell} badge={<UnreadBadge count={unread} />}>
+                                Inbox
+                            </NavLink>
+                            <NavLink href="/reports" icon={BarChart3}>
+                                Reports
+                            </NavLink>
+                            <NavLink href="/search" icon={Search}>
+                                Search
+                            </NavLink>
+                        </>
+                    ) : (
+                        <>
+                            <NavLink href="/login" icon={LogOut}>
+                                Log in
+                            </NavLink>
+                            <NavLink href="/register" icon={Users}>
+                                Create account
+                            </NavLink>
+                        </>
+                    )}
+                    <NavLink href="/learn" icon={GraduationCap}>
+                        Learning hub
+                    </NavLink>
+                    <NavLink href="/rust" icon={Lightbulb}>
+                        Learn Rust
+                    </NavLink>
+                    <LessonLinks />
+                    <NavLink href="/compare" icon={GitCompareArrows}>
+                        PHP vs Rust
+                    </NavLink>
+                    {auth.is_admin && (
+                        <>
+                            <p className="mt-4 px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                                Admin
+                            </p>
+                            <NavLink href="/admin/features" icon={ToggleRight}>
+                                Feature flags
+                            </NavLink>
+                            <NavLink href="/admin/users" icon={Shield}>
+                                Users
+                            </NavLink>
+                        </>
+                    )}
+                </nav>
+            </Explain>
+
+            {recent_projects && recent_projects.length > 0 && (
+                <div className="grid gap-1">
+                    <p className="px-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                        Recent
+                    </p>
+                    {recent_projects.map((project) => (
+                        <PageLink
+                            key={project.slug}
+                            href={`/projects/${project.slug}`}
+                            aria-current={project.slug === current ? 'true' : undefined}
+                            className={cn(
+                                'flex items-center gap-2 truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent',
+                                project.slug === current && 'bg-accent font-medium',
+                            )}
+                        >
+                            <span className={cn('size-2 shrink-0 rounded-full', colorDot[project.color])} />
+                            <span className="truncate">{project.name}</span>
+                        </PageLink>
+                    ))}
+                </div>
+            )}
+
+            <div className="mt-auto grid gap-2">
+                <LearningToggle />
+                {user && (
+                    <Explain id="layout.shared">
+                        <div className="flex items-center gap-2 rounded-lg border bg-card p-2">
+                            <Avatar user={user} className="size-8" />
+                            <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium">{user.name}</p>
+                                <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                            </div>
+                            <Link href="/profile" className="rounded p-1 hover:bg-accent" title="Profile">
+                                <Settings className="size-4" />
+                            </Link>
+                            <Link
+                                href="/logout"
+                                method="post"
+                                as="button"
+                                className="rounded p-1 hover:bg-accent"
+                                title="Log out"
+                            >
+                                <LogOut className="size-4" />
+                            </Link>
+                        </div>
+                    </Explain>
+                )}
+            </div>
+        </>
     );
 }
 
@@ -212,7 +245,8 @@ function NavLink({
         <PageLink
             href={href}
             className={cn(
-                'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-zinc-600 transition hover:bg-accent hover:text-foreground dark:text-zinc-400',
+                // Inertia sets `data-loading` on the link while its visit runs.
+                'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-zinc-600 transition hover:bg-accent hover:text-foreground data-loading:animate-pulse dark:text-zinc-400',
                 active &&
                     'bg-white font-medium text-foreground shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800',
             )}
@@ -305,58 +339,70 @@ function LearningToggle() {
     );
 }
 
-function MobileNav() {
+function MobileNav({ project }: { project?: string }) {
     const { auth, unread } = usePage().props;
-    const { enabled, toggle } = useLearning();
-    const links = auth.user
-        ? [
-              ['/dashboard', 'Dashboard'],
-              ['/projects', 'Projects'],
-              ['/tasks', 'Tasks'],
-              ['/notifications', unread ? `Inbox (${unread})` : 'Inbox'],
-              ['/reports', 'Reports'],
-              ['/search', 'Search'],
-              ['/learn', 'Learn'],
-              ['/rust', 'Learn Rust'],
-              ['/compare', 'PHP vs Rust'],
-              ['/profile', 'Profile'],
-          ]
-        : [
-              ['/login', 'Log in'],
-              ['/learn', 'Learn'],
-              ['/rust', 'Learn Rust'],
-              ['/compare', 'PHP vs Rust'],
-          ];
+    const [open, setOpen] = useState(false);
+
+    useEffect(() => router.on('navigate', () => setOpen(false)), []);
 
     return (
-        <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1 lg:hidden">
-            <span className="mr-1 font-semibold">⚓</span>
-            {links.map(([href, label]) => (
-                <PageLink key={href} href={href} className="shrink-0 rounded-md border bg-card px-2.5 py-1 text-sm">
-                    {label}
+        <header className="mb-4 flex items-center justify-between gap-2 border-b pb-3 lg:hidden">
+            <div className="flex min-w-0 items-center gap-2.5">
+                <Sheet open={open} onOpenChange={setOpen}>
+                    <SheetTrigger render={<Button variant="outline" size="icon-sm" aria-label="Open navigation" />}>
+                        <Menu />
+                    </SheetTrigger>
+                    <SheetContent side="left" className="w-72 gap-0 p-0 sm:max-w-72">
+                        <SheetHeader className="border-b px-4 py-4 pr-12">
+                            <SheetTitle>
+                                <SidebarBrand />
+                            </SheetTitle>
+                            <SheetDescription className="sr-only">Main navigation</SheetDescription>
+                        </SheetHeader>
+                        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
+                            <SidebarBody project={project} />
+                        </div>
+                    </SheetContent>
+                </Sheet>
+                <SidebarBrand className="min-w-0" />
+            </div>
+
+            {auth.user && (
+                <PageLink
+                    href="/notifications"
+                    aria-label={unread ? `Inbox (${unread} unread)` : 'Inbox'}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                    <Bell className="size-4" />
+                    <UnreadBadge count={unread} />
                 </PageLink>
-            ))}
-            <Button variant={enabled ? 'secondary' : 'outline'} size="sm" onClick={toggle}>
-                🎓 {enabled ? 'On' : 'Off'}
-            </Button>
-        </div>
+            )}
+        </header>
     );
 }
 
 function FlashToasts({ status }: { status: string | null }) {
-    const { flash } = usePage();
     const { enabled, open } = useLearning();
 
-    // The message doubles as the ID, so the same flash read twice stays one toast.
-    useEffect(() => {
-        const message = typeof flash.toast === 'string' ? flash.toast : status;
-        if (!message) return;
+    // The message doubles as the ID, so the same message shown twice at once stays one toast.
+    const show = useEffectEvent((message: unknown) => {
+        if (typeof message !== 'string' || !message) return;
         toast(message, {
             id: message,
             action: enabled ? { label: 'How?', onClick: () => open('layout.flash') } : undefined,
         });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [flash, status]);
+    });
+
+    // Inertia fires `flash` once for every response that carries flash data, so a toast never shows twice
+    // when the page re-renders or you come Back. The first page's event fires before this effect
+    // subscribes, so that one is read from the page.
+    const { flash } = usePage();
+    const [first] = useState(flash.toast);
+    useEffect(() => show(first), [first]);
+    useEffect(() => router.on('flash', (event) => show(event.detail.flash.toast)), []);
+
+    // `status` is a shared prop read from the session (see `HandleInertiaRequests::share`), not flash.
+    useEffect(() => show(status), [status]);
 
     return null;
 }

@@ -35,7 +35,7 @@ const { topics } = await learn('registry.ts');
 const { scopes } = await learn('scopes.ts');
 const hub = await learn('lessons.ts');
 const rustOnly = await learn('rustOnly.ts');
-const { inertiaConcepts } = await learn('inertia.ts');
+const { inertiaConcepts, layers } = await learn('inertia.ts');
 
 const failures = [];
 const fail = (where, message) => failures.push(`${where}: ${message}`);
@@ -70,6 +70,15 @@ for (const concept of inertiaConcepts) {
     for (const id of concept.topics) {
         checks++;
         if (!topics.some((topic) => topic.id === id)) fail(`inertia.${concept.id}`, `unknown hub topic ${id}`);
+    }
+    checks++;
+    if (!layers.some((layer) => layer.id === concept.section))
+        fail(`inertia.${concept.id}`, `unknown layer ${concept.section}`);
+}
+for (const layer of layers) {
+    for (const file of layer.files) {
+        checks++;
+        if (read(file) === null) fail(`inertia layer ${layer.id}`, `file not found: ${file}`);
     }
 }
 for (const [name, value] of Object.entries(sources)) {

@@ -1,7 +1,7 @@
 use app::actions::export_progress::{self, ExportProgress};
-use app::events::ProjectChanged;
+use app::events::{InboxUpdated, ProjectChanged};
 use app::jobs::{EmailExport, WriteExport};
-use app::models::{MemberRole, Membership, Project, Task, TaskStatus, User};
+use app::models::{InboxItem, MemberRole, Membership, Project, Task, TaskStatus, User};
 use app::notifications::TaskAssignedNotice;
 use laravel::broadcast;
 use laravel::model::{create, joined, update};
@@ -76,6 +76,45 @@ async fn creating_a_project_makes_you_its_owner(app: Application) -> laravel::Re
 
     assert!(project.slug.starts_with("rocket-"));
     assert_eq!(project.role_of(&user).await?, Some(MemberRole::Owner));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn creating_a_project_flashes_a_toast_for_the_next_page(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.post("/projects")
+        .acting_as(&user)
+        .from("/projects")
+        .form([("name", "Rocket"), ("color", "violet"), ("description", "To the moon")])
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .component("Projects/Index")
+        .flash("toast", "Project “Rocket” created.");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reloading_only_tasks_skips_the_other_project_props(app: Application) -> laravel::Result<()> {
+    let owner = User::factory().create().await?;
+    let project = project_with(&owner, &[]).await?;
+
+    let page = app
+        .get(format!("/projects/{}", project.slug))
+        .acting_as(&owner)
+        .await
+        .assert_inertia();
+
+    page.reload_only(&["tasks"])
+        .await
+        .has("tasks")
+        .missing("members")
+        .missing("stats")
+        // Shared with `inertia::always`, so a partial reload still brings the flags.
+        .has("features");
 
     Ok(())
 }
@@ -467,6 +506,28 @@ async fn tasks_download_as_streamed_json(app: Application) -> laravel::Result<()
         .await
         .assert_ok()
         .assert_json_path("tasks.0.title", "Write copy");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn reading_the_inbox_broadcasts_the_new_unread_count(app: Application) -> laravel::Result<()> {
+    let broadcasts = broadcast::fake();
+    let user = User::factory().create().await?;
+    create!(InboxItem {
+        user_id: user.id,
+        title: "Assigned",
+        body: "You have a task.",
+    })
+    .await?;
+    let channel = format!("private-users.{}", user.id);
+
+    app.post("/notifications/read").acting_as(&user).await.assert_redirect();
+
+    // The bell takes the value from the broadcast itself, without a reload.
+    broadcasts.assert_broadcasted_where::<InboxUpdated>(|event| {
+        event.channels == [channel.clone()] && event.payload["__inertia"]["props"]["unread"] == 0
+    });
 
     Ok(())
 }

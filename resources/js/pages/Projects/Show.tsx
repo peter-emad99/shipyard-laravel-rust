@@ -1,6 +1,16 @@
-import { Deferred, Form, Head, router, usePage, useProp, WhenMounted, WhenVisible } from '@inertiajs/react';
+import {
+    Deferred,
+    Form,
+    Head,
+    router,
+    setLayoutProps,
+    usePage,
+    useProp,
+    WhenMounted,
+    WhenVisible,
+} from '@inertiajs/react';
 import { Archive, ArchiveRestore, Columns3, List, Pencil, Plus, Search, Trash2, UserMinus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
@@ -254,6 +264,32 @@ function TeammateToasts({ projectId }: { projectId: number }) {
     return null;
 }
 
+/**
+ * The task a teammate just changed, for a few seconds. Inertia fires `live` with the broadcast payload
+ * right before it reloads the `tasks` prop. Your own changes are sent `to_others`, so they never land here.
+ */
+function useTeammateChange() {
+    const [taskId, setTaskId] = useState<number | null>(null);
+
+    useEffect(() => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const stop = router.on('live', ({ detail }) => {
+            const id = (detail.payload as { task_id?: number } | null)?.task_id;
+            if (!detail.event.endsWith('TaskChanged') || !detail.props.includes('tasks') || !id) return;
+            setTaskId(id);
+            clearTimeout(timer);
+            timer = setTimeout(() => setTaskId(null), 2500);
+        });
+
+        return () => {
+            stop();
+            clearTimeout(timer);
+        };
+    }, []);
+
+    return taskId;
+}
+
 function Tasks({
     view,
     project,
@@ -277,6 +313,10 @@ function Tasks({
     const actions = useTaskActions(base, people);
     const status = filters.status;
     const [search, setSearch] = useState('');
+    const changed = useTeammateChange();
+
+    // A dynamic layout prop: the board takes the full width. Inertia resets it on the next page.
+    useEffect(() => setLayoutProps({ wide: view === 'board' }), [view]);
 
     const visible = useMemo(() => {
         const needle = search.trim().toLowerCase();
@@ -385,6 +425,7 @@ function Tasks({
                             canManage={canManage}
                             filtered={visible.length < tasks.length}
                             newStatus={status ?? 'todo'}
+                            highlight={changed}
                             actions={actions}
                         />
                     </div>

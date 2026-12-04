@@ -42,6 +42,7 @@ export function TaskTable({
     canManage,
     filtered,
     newStatus,
+    highlight,
     actions,
 }: {
     tasks: Task[];
@@ -53,6 +54,8 @@ export function TaskTable({
     filtered: boolean;
     /** The status a task added inline starts with, so it stays visible under a status filter. */
     newStatus: TaskStatus;
+    /** A task a teammate just changed. */
+    highlight?: number | null;
     actions: TaskActions;
 }) {
     const me = usePage().props.auth.user;
@@ -121,6 +124,7 @@ export function TaskTable({
                         // `TaskPolicy::update`: viewers may change tasks assigned to them.
                         canEdit={(canEdit || task.assignee_id === me?.id) && !task.pending}
                         canDelete={canManage || task.creator_id === me?.id}
+                        highlighted={task.id === highlight}
                         actions={actions}
                     />
                 ))}
@@ -142,6 +146,7 @@ function Row({
     people,
     canEdit,
     canDelete,
+    highlighted,
     actions,
 }: {
     task: Task;
@@ -149,12 +154,20 @@ function Row({
     people: ReturnType<typeof memberOptions>;
     canEdit: boolean;
     canDelete: boolean;
+    highlighted: boolean;
     actions: TaskActions;
 }) {
     const done = task.status === 'done';
 
     return (
-        <TableRow className={cn('h-12', task.pending && 'animate-pulse')} aria-busy={task.pending}>
+        <TableRow
+            className={cn(
+                'h-12 transition-colors duration-700',
+                task.pending && 'animate-pulse',
+                highlighted && 'bg-violet-100/70 dark:bg-violet-950/50',
+            )}
+            aria-busy={task.pending}
+        >
             <TableCell className="pl-4">
                 <Checkbox
                     checked={done}

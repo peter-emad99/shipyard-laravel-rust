@@ -132,16 +132,16 @@ export const topics: Topic[] = [
         area: 'App shell',
         page: '/notifications',
         summary:
-            "The bell count is a *live prop*. When the custom `Inbox` notification channel stores an item it dispatches `InboxUpdated`, which broadcasts on the private `users.{id}` channel. Inertia's Echo transport hears it and partially reloads only `unread`. No polling, no custom JS.",
+            "The bell count is a *live prop*. When the custom `Inbox` notification channel stores an item it dispatches `InboxUpdated`, which broadcasts on the private `users.{id}` channel. The event carries the new count in `broadcast_props`, so Inertia's Echo transport sets `unread` straight from the message, with no reload. No polling, no custom JS.",
         laravel: ['Broadcast events', 'Private channels', 'Channel authorization', 'Reverb'],
-        inertia: ['Live props', 'Lazy props', 'Partial reloads'],
+        inertia: ['Live props', 'Lazy props', 'Broadcast values'],
         docs: [rust('inertia', 'live-props'), rust('broadcasting'), rust('websockets')],
         refs: [
             { path: 'src/http/middleware/handle_inertia_requests.rs', anchor: 'unread => {', lines: 6 },
             {
                 path: 'src/events/mod.rs',
-                anchor: 'pub struct InboxUpdated',
-                note: 'One attribute turns an event into a broadcast.',
+                anchor: 'impl Broadcast for InboxUpdated',
+                note: 'The private channel, and the new count sent as the `unread` prop.',
             },
             {
                 path: 'src/routes/channels.rs',
@@ -156,9 +156,9 @@ export const topics: Topic[] = [
         title: 'Flash toasts',
         area: 'App shell',
         summary:
-            'Handlers call `inertia::flash("toast", ..)` before redirecting. The value rides along on the next page only, and the layout renders it from `usePage().flash`. Session-flashed `status` values (set with `Redirect::with`) arrive as a shared prop instead.',
+            'Handlers call `inertia::flash("toast", ..)` before redirecting. The value rides along on the next page only, and the layout shows it from Inertia’s global `flash` event, which fires once per response, so the same toast never shows twice on a re-render or Back. Session-flashed `status` values (set with `Redirect::with`) arrive as a shared prop instead.',
         laravel: ['inertia::flash', 'Redirect::with', 'Session flash'],
-        inertia: ['Flash data', 'usePage().flash'],
+        inertia: ['Flash data', "router.on('flash')"],
         docs: [rust('inertia', 'flash-data'), inertia('data-props/flash-data', 'flash data')],
         refs: [
             { path: 'src/http/handlers/projects.rs', anchor: 'inertia::flash("toast", format!("Project', lines: 3 },

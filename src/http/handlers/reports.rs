@@ -31,7 +31,9 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
             attention => inertia::defer(async move || reports::needs_attention(for_attention).await).group("lists"),
             latest_activity => inertia::defer(async move || latest_activity(for_activity).await).group("lists"),
         },
-    ))
+    )
+    // Signed-in, never indexed, and every panel is deferred: SSR would only render skeletons.
+    .without_ssr())
 }
 
 async fn latest_activity(project_ids: laravel::db::Builder) -> laravel::Result<Vec<serde_json::Value>> {

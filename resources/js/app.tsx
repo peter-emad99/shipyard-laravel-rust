@@ -68,6 +68,28 @@ if (typeof document !== 'undefined') {
     });
 }
 
+// A response that isn't an Inertia page (a proxy's 502, a crash page) opens a modal with its HTML.
+// That helps while developing; in production a toast is kinder.
+if (!import.meta.env.DEV && typeof document !== 'undefined') {
+    router.on('httpException', (event) => {
+        event.preventDefault();
+        toast.error(`Something went wrong (${event.detail.response.status}). Please try again.`, { id: 'http' });
+    });
+}
+
+// Screen readers don't notice a client-side page change. When a visit lands on a different page,
+// move focus to the content so it is read from the top. `navigate` skips partial reloads.
+if (typeof document !== 'undefined') {
+    let component: string | undefined;
+    router.on('navigate', ({ detail: { page, type } }) => {
+        const changed = component !== undefined && page.component !== component;
+        component = page.component;
+        if (type === 'visit' && changed) {
+            document.querySelector<HTMLElement>('[data-page-content]')?.focus({ preventScroll: true });
+        }
+    });
+}
+
 if (import.meta.env.DEV && typeof document !== 'undefined') {
     document.addEventListener('laravel:restarted', (event) => {
         event.preventDefault();

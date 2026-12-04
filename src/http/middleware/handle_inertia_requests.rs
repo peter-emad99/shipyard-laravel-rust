@@ -32,7 +32,9 @@ impl inertia::Middleware for HandleInertiaRequests {
         );
 
         Ok(props! {
-            features => flags,
+            // `always`: partial reloads (`only: ["tasks"]`) still carry it, so a flag an admin flips
+            // reaches open pages on their next poll or live reload, not only on the next full visit.
+            features => inertia::always(flags),
             name => laravel::config().app.name.clone(),
             auth => auth,
             status => session.get::<String>("status"),

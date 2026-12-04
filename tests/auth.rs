@@ -78,4 +78,8 @@ async fn the_lessons_are_public(app: Application) {
 #[laravel::test]
 async fn the_learning_hub_is_public(app: Application) {
     app.get("/learn").await.assert_inertia().component("Learn/Index");
+    app.get("/learn/inertia")
+        .await
+        .assert_inertia()
+        .component("Learn/Inertia");
 }

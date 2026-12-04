@@ -98,11 +98,32 @@ impl Broadcast for ProjectStatsRefreshed {
     }
 }
 
-/// Broadcast to one user when a notification lands in their inbox...
+/// Broadcast to one user when a notification lands in their inbox. It carries the new `unread`
+/// count, so the bell updates without a reload. The channel is private to that user...
 #[derive(Event)]
-#[event(broadcast(private = "users.{user_id}"))]
+#[event(broadcast)]
 pub struct InboxUpdated {
     pub user_id: i64,
+    pub unread: u64,
+}
+
+impl InboxUpdated {
+    pub async fn for_user(user_id: i64) -> laravel::Result<Self> {
+        Ok(Self {
+            user_id,
+            unread: crate::models::InboxItem::unread_count(user_id).await?,
+        })
+    }
+}
+
+impl Broadcast for InboxUpdated {
+    fn broadcast_on(&self) -> laravel::Result<Vec<Channel>> {
+        Ok(vec![Channel::private(format!("users.{}", self.user_id))?])
+    }
+
+    fn broadcast_props(&self) -> laravel::Result<Value> {
+        Ok(json!({ "unread": self.unread }))
+    }
 }
 
 #[derive(Event, Queueable)]

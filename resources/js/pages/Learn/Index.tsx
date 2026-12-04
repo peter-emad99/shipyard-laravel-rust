@@ -7,6 +7,7 @@ import {
     FileCode,
     GraduationCap,
     Lightbulb,
+    Layers,
     LayoutGrid,
     Search,
 } from 'lucide-react';
@@ -81,6 +82,9 @@ export default function LearnIndex() {
                     <div className="flex flex-wrap gap-2">
                         <Button nativeButton={false} render={<PageLink href="/rust" />}>
                             <Lightbulb /> {course.title}
+                        </Button>
+                        <Button variant="outline" nativeButton={false} render={<PageLink href="/learn/inertia" />}>
+                            <Layers /> Inertia, concept by concept
                         </Button>
                         <Button variant="outline" nativeButton={false} render={<PageLink href="/compare" />}>
                             <ArrowRightLeft /> Compare with Laravel PHP

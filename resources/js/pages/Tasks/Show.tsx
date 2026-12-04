@@ -254,6 +254,17 @@ function TaskEditor({ task, members, readOnly }: { task: Task; members: UserSumm
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [task.updated_at, task.status]);
 
+    // `before` can cancel a visit. Only visits that leave this page ask: live reloads, comments and
+    // the save itself stay on it. The form is also remembered, so Back brings the edits back.
+    useEffect(() => {
+        if (!form.isDirty) return;
+
+        return router.on('before', ({ detail: { visit } }) => {
+            if (visit.prefetch || visit.url.pathname === window.location.pathname) return;
+            return window.confirm('You have unsaved changes to this task. Leave anyway?');
+        });
+    }, [form.isDirty]);
+
     const save = (event: React.FormEvent) => {
         event.preventDefault();
         form.transform(taskPayload);
