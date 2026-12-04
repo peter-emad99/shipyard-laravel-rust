@@ -21,7 +21,12 @@ there. Exercises stay optional.
 | Code drawer symbol chips, hub ↔ lesson links, code tours | Missing (`CodeDrawer.tsx` exists, no chips) |
 | Modules and Cargo, iterators/closures, macros, idioms, reading a codebase, testing | Only touched inside other lessons |
 
-## Phase 1. Correctness (do first)
+## Phase 1. Correctness ✅ Done
+
+> Done on 2026-12-04. Every module path, method and identifier in the learning files exists in `laravel-rust` 0.1.4 or
+> in `src/`. Every “missing in Rust” verdict on `/compare` was checked against the crate and the `laravel list` commands.
+> Fixed: one dead shadcn/ui link and two imprecise notes (why `stats_for` clones the builder; what `try_join!` does).
+> Unlike Laravel Go, no invented framework names were found.
 
 Everything else builds on the content being right.
 
@@ -32,7 +37,13 @@ Everything else builds on the content being right.
 2. **Audit `CodeRef` notes.** Open each `path` + `anchor` and check the note describes what the code really does.
 3. Write down what was wrong in the commit message, so the same mistakes aren't repeated.
 
-## Phase 2. Answers checked by tests
+## Phase 2. Answers checked by tests ✅ Done
+
+> `npm run check:learning` (`scripts/check-learning.mjs`) runs in CI. It compiles and runs every prediction straight
+> from `behaviour.ts` and `rustOnly.ts`, so the page and the test can’t drift apart (no copied `predict_*.rs` files).
+> It compiles every broken snippet and checks its error code, matches every decoded snippet against its source file,
+> resolves every `path` + `anchor`, and checks the lesson lists in `outline.ts`, `course.ts`, `behaviour.ts` and
+> `web.rs` agree. `--fast` skips Rust, `--links` also fetches documentation links.
 
 One command, `npm run check:learning`, runs all of these. Add it to CI next to the `solution_*` tests.
 
@@ -48,7 +59,13 @@ One command, `npm run check:learning`, runs all of these. Add it to CI next to t
 4. **Refs resolve.** Every `path` exists and every `anchor` is found in it (all learning files, not just `course.ts`).
 5. **Book links** stay a manual check (network), run with `npm run check:learning -- --links`.
 
-## Phase 3. “Read any line”: the Rust-only syntax
+## Phase 3. “Read any line”: the Rust-only syntax ✅ Done
+
+> `resources/js/learn/rustOnly.ts` has 33 entries (26 with a real Shipyard line, 7 marked “common elsewhere”), each with
+> a checked question. They’re shown on the syntax lesson and on `/rust/reference#rust-only`, searchable and filterable.
+> The decoder has 10 real snippets (picker, “Test yourself” mode, “Show it in PHP” on 5). The symbols table is split.
+> Every Rust code block shows chips for its Rust-only marks, and every code block has a copy button (part of phase 5).
+> Found on the way: the app uses let chains (`if let … && …`, Rust 2024), now explained in the handler snippet.
 
 You asked for this to grow and to explain the Rust way especially. Today it's 3 snippets and a symbols table that
 mixes things PHP/JS also have (`.`, `->`, `;`) with things only Rust has.

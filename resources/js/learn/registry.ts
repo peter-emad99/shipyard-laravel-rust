@@ -819,7 +819,7 @@ export const topics: Topic[] = [
         laravel: [],
         inertia: ['Works with <Form> and SSR'],
         docs: [
-            { label: 'shadcn/ui', href: 'https://ui.shadcn.com/docs/components/base' },
+            { label: 'shadcn/ui', href: 'https://ui.shadcn.com/docs/components' },
             { label: 'Base UI', href: 'https://base-ui.com/react/components' },
         ],
         refs: [

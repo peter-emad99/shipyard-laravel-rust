@@ -9,6 +9,7 @@ import { Code } from '@/learn/Code';
 import { renderInlineCode } from '@/learn/CodeDrawer';
 import { ConceptCard } from '@/learn/ConceptCard';
 import { course } from '@/learn/course';
+import { RustOnlyList } from '@/learn/RustOnlyList';
 import { Symbols } from '@/learn/Symbols';
 import { highlight } from '@/learn/highlight';
 import {
@@ -25,6 +26,7 @@ import {
 
 const sections = [
     { id: 'symbols', title: 'Symbols' },
+    { id: 'rust-only', title: 'Only in Rust' },
     { id: 'checks', title: 'What to check' },
     ...chapters.map(({ id, title }) => ({ id, title })),
     { id: 'walkthrough', title: 'Read a function' },
@@ -64,6 +66,14 @@ export default function RustReference() {
 
             <Section id="symbols" title="Symbols" summary="Every mark you’ll meet, and how to read it aloud.">
                 <Symbols />
+            </Section>
+
+            <Section
+                id="rust-only"
+                title="Only in Rust"
+                summary="Syntax PHP and JavaScript don’t have, each with a line from this app and a question to check yourself."
+            >
+                <RustOnlyList />
             </Section>
 
             <Section

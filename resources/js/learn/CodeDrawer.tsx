@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
+import { SyntaxChips } from './SyntaxChips';
 import { highlight } from './highlight';
 import { type Lesson, lessons } from './lessons';
 import { topicById, type Topic } from './registry';
@@ -223,6 +224,9 @@ export function CodeBlock({ codeRef }: { codeRef: CodeRef }) {
                     </pre>
                 )}
             </div>
+            {snippet && snippet !== 'missing' && languageOf(codeRef.path) === 'rust' && (
+                <SyntaxChips code={snippet.code} />
+            )}
         </figure>
     );
 }

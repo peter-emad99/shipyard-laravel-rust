@@ -14,7 +14,8 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
         "check": "vp check",
-        "check:fix": "vp check --fix"
+        "check:fix": "vp check --fix",
+        "check:learning": "node scripts/check-learning.mjs"
     },
     "dependencies": {
         "@base-ui/react": "^1.9.0",

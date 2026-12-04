@@ -45,6 +45,13 @@ jobs:
             - name: Test the exercise solutions
               run: cargo test --manifest-path learn-rust/Cargo.toml --test 'solution_*'
 
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            - name: Check the learning content
+              run: npm run check:learning
+
     frontend:
         name: Frontend
         runs-on: ubuntu-latest

@@ -17,6 +17,7 @@ import { Decoder } from '@/learn/Decoder';
 import { concepts } from '@/learn/language';
 import { lessonUrl } from '@/learn/outline';
 import { Predict } from '@/learn/Predict';
+import { RustOnlyList } from '@/learn/RustOnlyList';
 import { Symbols } from '@/learn/Symbols';
 import { useFinishedLessons } from '@/learn/useFinishedLessons';
 import { cn } from 'cn';
@@ -97,13 +98,19 @@ function LessonPage({ lesson, index }: { lesson: Lesson; index: number }) {
                 <TabsContent value="read" className="grid grid-cols-1 gap-6">
                     {lesson.id === 'syntax' && (
                         <>
-                            <Section id="decode" title="Click any underlined piece">
-                                {decoded.map((snippet) => (
-                                    <Decoder key={snippet.title} snippet={snippet} />
-                                ))}
+                            <Section id="decode" title="Real code: click any underlined piece">
+                                <DecoderPicker />
                             </Section>
                             <Section id="symbols" title="Symbols, read aloud">
                                 <Symbols />
+                            </Section>
+                            <Section id="rust-only" title="Only in Rust: syntax PHP and JavaScript don’t have">
+                                <p className="max-w-3xl text-sm text-muted-foreground">
+                                    Ordered by how often it appears in this app. Open any entry to compare it with PHP
+                                    and JavaScript and check yourself. Every Rust code block in the course lists the
+                                    Rust-only marks it uses, linked here.
+                                </p>
+                                <RustOnlyList />
                             </Section>
                         </>
                     )}
@@ -263,6 +270,29 @@ function LessonPage({ lesson, index }: { lesson: Lesson; index: number }) {
                 )}
             </div>
         </>
+    );
+}
+
+function DecoderPicker() {
+    const [current, setCurrent] = useState(0);
+
+    return (
+        <div className="grid grid-cols-1 gap-3">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Choose a snippet">
+                {decoded.map((snippet, position) => (
+                    <Button
+                        key={snippet.title}
+                        size="sm"
+                        variant={position === current ? 'default' : 'outline'}
+                        aria-pressed={position === current}
+                        onClick={() => setCurrent(position)}
+                    >
+                        {position + 1}. {snippet.title}
+                    </Button>
+                ))}
+            </div>
+            <Decoder key={current} snippet={decoded[current]} />
+        </div>
     );
 }
 
