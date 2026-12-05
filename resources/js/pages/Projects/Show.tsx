@@ -70,7 +70,7 @@ export default function Show({ view, project, role, can, members, filters, tasks
                 <TeammateToasts projectId={project.id} />
             </WhenMounted>
             <header className="overflow-hidden rounded-xl border bg-card shadow-sm">
-                <div className={cn('h-2 bg-gradient-to-r', colorBar[project.color])} />
+                <div className={cn('h-1.5', colorBar[project.color])} />
                 <div className="flex flex-wrap items-start justify-between gap-4 p-5">
                     <div className="grid gap-1">
                         <div className="flex items-center gap-2">
@@ -448,7 +448,7 @@ function ProjectProgress({ color }: { color: Project['color'] }) {
             </div>
             <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div
-                    className={cn('h-full bg-gradient-to-r transition-all', colorBar[color])}
+                    className={cn('h-full transition-[width]', colorBar[color])}
                     style={{ width: `${stats.progress}%` }}
                 />
             </div>

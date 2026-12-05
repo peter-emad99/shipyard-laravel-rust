@@ -205,10 +205,12 @@ function TopBar({
                     <SidebarBrand compact />
                 </div>
 
-                <span className="hidden items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-orange-800 lg:inline-flex dark:border-orange-900 dark:bg-orange-950/60 dark:text-orange-300">
-                    <span className="size-1.5 rounded-full bg-orange-500" />
-                    Laravel for Rust
-                </span>
+                {!sidebarOpen && (
+                    <span className="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground lg:inline-flex">
+                        <span className="size-1.5 rounded-full bg-orange-600 dark:bg-orange-400" />
+                        Laravel for Rust
+                    </span>
+                )}
             </div>
 
             {auth.user && (
@@ -255,9 +257,7 @@ function SidebarBody({ project: current }: { project?: string }) {
                 <nav className="grid gap-0.5">
                     {user ? (
                         <>
-                            <p className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                                Workspace
-                            </p>
+                            <p className="px-2 pb-1 text-xs font-medium text-muted-foreground">Workspace</p>
                             <NavLink href="/dashboard" icon={LayoutDashboard}>
                                 Dashboard
                             </NavLink>
@@ -287,9 +287,7 @@ function SidebarBody({ project: current }: { project?: string }) {
                             </NavLink>
                         </>
                     )}
-                    <p className="mt-4 px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                        Learn
-                    </p>
+                    <p className="mt-5 px-2 pb-1 text-xs font-medium text-muted-foreground">Learn</p>
                     <NavLink href="/learn" icon={GraduationCap} exact>
                         Learning hub
                     </NavLink>
@@ -305,9 +303,7 @@ function SidebarBody({ project: current }: { project?: string }) {
                     </NavLink>
                     {auth.is_admin && (
                         <>
-                            <p className="mt-4 px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                                Admin
-                            </p>
+                            <p className="mt-5 px-2 pb-1 text-xs font-medium text-muted-foreground">Admin</p>
                             <NavLink href="/admin/features" icon={ToggleRight}>
                                 Feature flags
                             </NavLink>
@@ -321,9 +317,7 @@ function SidebarBody({ project: current }: { project?: string }) {
 
             {recent_projects && recent_projects.length > 0 && (
                 <div className="grid gap-1">
-                    <p className="px-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                        Recent
-                    </p>
+                    <p className="px-2 text-xs font-medium text-muted-foreground">Recent</p>
                     {recent_projects.map((project) => (
                         <PageLink
                             key={project.slug}

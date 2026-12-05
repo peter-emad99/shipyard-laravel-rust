@@ -52,12 +52,12 @@ export const colorDot: Record<ProjectColor, string> = {
 export const projectColors = Object.keys(colorDot) as ProjectColor[];
 
 export const colorBar: Record<ProjectColor, string> = {
-    indigo: 'from-indigo-500 to-indigo-400',
-    emerald: 'from-emerald-500 to-emerald-400',
-    amber: 'from-amber-500 to-amber-400',
-    rose: 'from-rose-500 to-rose-400',
-    sky: 'from-sky-500 to-sky-400',
-    violet: 'from-violet-500 to-violet-400',
+    indigo: 'bg-indigo-500',
+    emerald: 'bg-emerald-500',
+    amber: 'bg-amber-500',
+    rose: 'bg-rose-500',
+    sky: 'bg-sky-500',
+    violet: 'bg-violet-500',
 };
 
 /** For calendar dates (`2026-12-02`). A fixed locale keeps the SSR output and the hydrated output identical; use `<LocalTime>` for timestamps. */

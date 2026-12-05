@@ -1,5 +1,5 @@
 import { Deferred, Link, usePage, usePoll } from '@inertiajs/react';
-import { Activity, AlertTriangle, CheckCircle2, FolderKanban, ListTodo, Radio, Sparkles } from 'lucide-react';
+import { Activity, AlertTriangle, BarChart3, CheckCircle2, FolderKanban, ListTodo, Radio } from 'lucide-react';
 
 import { ActivityFeed, FeedSkeleton } from '@/components/ActivityFeed';
 import { NewProjectDialog } from '@/components/NewProjectDialog';
@@ -24,14 +24,14 @@ interface Props {
 }
 
 export default function Dashboard({ stats, due_soon, activity, insights, pulse, tips }: Props) {
-    const { auth, features } = usePage().props;
+    const { features } = usePage().props;
     const { polling } = usePoll(5000, { only: ['pulse'] });
 
     return (
         <>
             <PageHeader
-                title={`Good to see you, ${auth.user?.name.split(' ')[0]}`}
-                description="Everything assigned to you across your projects."
+                title="Dashboard"
+                description="Everything assigned to you across your projects"
                 actions={<NewProjectDialog />}
             />
 
@@ -61,7 +61,7 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
                             }
                         >
                             {due_soon.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">Nothing open. Enjoy the quiet. 🌊</p>
+                                <p className="text-sm text-muted-foreground">Nothing open. Enjoy the quiet.</p>
                             ) : (
                                 <ul className="divide-y">
                                     {due_soon.map((task) => (
@@ -115,7 +115,7 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
                         <Panel
                             title={
                                 <span className="inline-flex items-center gap-2">
-                                    <Sparkles className="size-4" /> Insights
+                                    <BarChart3 className="size-4" /> Insights
                                 </span>
                             }
                         >
@@ -147,7 +147,7 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
                                     <Radio className={cn('size-4', polling && 'text-emerald-500')} /> System pulse
                                 </span>
                             }
-                            action={<span className="text-[10px] text-muted-foreground">polls every 5s</span>}
+                            action={<span className="text-xs text-muted-foreground">polls every 5s</span>}
                         >
                             <dl className="grid grid-cols-3 gap-2 text-center">
                                 <PulseValue label="Server time" value={pulse.server_time} />
@@ -161,8 +161,9 @@ export default function Dashboard({ stats, due_soon, activity, insights, pulse, 
                         <Panel title="Tips">
                             <ul className="grid gap-2 text-sm text-muted-foreground">
                                 {tips.map((tip) => (
-                                    <li key={tip} className="flex gap-2">
-                                        <span>💡</span> {tip}
+                                    <li key={tip} className="flex items-start gap-2.5">
+                                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
+                                        <span>{tip}</span>
                                     </li>
                                 ))}
                             </ul>
@@ -188,20 +189,24 @@ function Stat({
     tone?: 'danger' | 'success';
 }) {
     const body = (
-        <div className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:shadow">
-            <span
-                className={cn(
-                    'flex size-10 items-center justify-center rounded-lg bg-muted',
-                    tone === 'danger' && 'bg-red-100 text-red-600 dark:bg-red-950',
-                    tone === 'success' && 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950',
-                )}
-            >
-                <Icon className="size-5" />
-            </span>
+        <div
+            className={cn(
+                'flex items-center justify-between gap-3 rounded-xl border bg-card p-4',
+                href && 'transition-colors hover:border-foreground/20',
+            )}
+        >
             <span>
-                <span className="block text-2xl font-semibold tabular-nums">{value}</span>
-                <span className="text-xs text-muted-foreground">{label}</span>
+                <span className="block text-xs text-muted-foreground">{label}</span>
+                <span
+                    className={cn(
+                        'mt-1 block text-2xl font-semibold tabular-nums',
+                        tone === 'danger' && 'text-red-600 dark:text-red-400',
+                    )}
+                >
+                    {value}
+                </span>
             </span>
+            <Icon className="size-4 shrink-0 text-muted-foreground" />
         </div>
     );
 
@@ -212,7 +217,7 @@ function PulseValue({ label, value }: { label: string; value: string | number })
     return (
         <div className="rounded-lg bg-muted/60 p-2">
             <dd className="font-mono text-sm font-semibold tabular-nums">{value}</dd>
-            <dt className="text-[10px] text-muted-foreground">{label}</dt>
+            <dt className="text-[11px] text-muted-foreground">{label}</dt>
         </div>
     );
 }
