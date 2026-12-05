@@ -2,57 +2,57 @@ name: laravel-rust
 icon_initials: RS
 
 processes:
-  Server (:8004):
-    command: cargo run
-    auto_start: true
-    auto_restart: false
-    restart_when_changed:
-      - src/**/*.rs
-      - Cargo.toml
-      - Cargo.lock
-      - .env
+    Server (:8004):
+        command: cargo run
+        auto_start: true
+        auto_restart: false
+        restart_when_changed:
+            - src/**/*.rs
+            - Cargo.toml
+            - Cargo.lock
+            - .env
 
-  Queue:
-    command: cargo run --quiet -- queue:work --queue default,webhooks,exports
-    auto_start: true
-    auto_restart: true
-    restart_when_changed:
-      - src/**/*.rs
-      - Cargo.toml
-      - Cargo.lock
-      - .env
+    Queue:
+        command: cargo run --quiet -- queue:work --queue default,webhooks,exports
+        auto_start: true
+        auto_restart: true
+        restart_when_changed:
+            - src/**/*.rs
+            - Cargo.toml
+            - Cargo.lock
+            - .env
 
-  Reverb (:8084):
-    command: cargo run --quiet -- reverb:start
-    auto_start: true
-    auto_restart: true
-    restart_when_changed:
-      - src/**/*.rs
-      - Cargo.toml
-      - Cargo.lock
-      - .env
+    Reverb (:8084):
+        command: cargo run --quiet -- reverb:start
+        auto_start: true
+        auto_restart: true
+        restart_when_changed:
+            - src/**/*.rs
+            - Cargo.toml
+            - Cargo.lock
+            - .env
 
-  Schedule:
-    command: cargo run --quiet -- schedule:work
-    auto_start: true
-    auto_restart: true
-    restart_when_changed:
-      - src/**/*.rs
-      - Cargo.toml
-      - Cargo.lock
-      - .env
+    Schedule:
+        command: cargo run --quiet -- schedule:work
+        auto_start: true
+        auto_restart: true
+        restart_when_changed:
+            - src/**/*.rs
+            - Cargo.toml
+            - Cargo.lock
+            - .env
 
-  Vite:
-    command: npm run dev:vite
-    auto_start: true
-    auto_restart: false
+    Vite:
+        command: npm run dev:vite
+        auto_start: true
+        auto_restart: false
 
-  Dev (All):
-    command: npm run dev
-    auto_start: false
-    auto_restart: false
+    Dev (All):
+        command: npm run dev
+        auto_start: false
+        auto_restart: false
 
-  Laravel Dev:
-    command: laravel dev
-    auto_start: false
-    auto_restart: false
+    Laravel Dev:
+        command: laravel dev
+        auto_start: false
+        auto_restart: false

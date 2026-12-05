@@ -1,17 +1,19 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
+    Anchor,
     BarChart3,
     Bell,
     FolderKanban,
     GitCompareArrows,
-    Lightbulb,
     GraduationCap,
     Layers,
     LayoutDashboard,
+    Lightbulb,
     ListTodo,
     LogOut,
     Megaphone,
     Menu,
+    PanelLeft,
     Search,
     Settings,
     Shield,
@@ -21,19 +23,21 @@ import {
 import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 import { toast } from 'sonner';
 
-import { PageLink } from '@/components/PageLink';
 import { Avatar } from '@/components/Avatar';
+import { PageLink } from '@/components/PageLink';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
-import { colorDot } from '@/lib/format';
 import { Explain } from '@/learn/Explain';
+import { LearningProvider, useLearning } from '@/learn/LearningContext';
 import { lessonUrl, outline } from '@/learn/outline';
 import { useProgress } from '@/learn/progress';
 import { StatusIcon } from '@/learn/StatusIcon';
-import { LearningProvider, useLearning } from '@/learn/LearningContext';
+import { colorDot } from '@/lib/format';
 import { cn } from 'cn';
+
+const SIDEBAR_KEY = 'shipyard.rust.sidebar';
 
 /**
  * Layout props. `project` comes from a page's `layout` callback: pages inside a project say which one, and
@@ -52,7 +56,7 @@ export default function AppLayout({
     return (
         <LearningProvider>
             <Head>
-                <meta head-key="theme-color" name="theme-color" content="#7c3aed" />
+                <meta head-key="theme-color" name="theme-color" content="#ea580c" />
             </Head>
             <Shell project={project} wide={wide}>
                 {children}
@@ -64,29 +68,74 @@ export default function AppLayout({
 function Shell({ children, project: current, wide }: { children: ReactNode; project?: string; wide?: boolean }) {
     const { props } = usePage();
     const { auth, features } = props;
+    const [sidebarOpen, setSidebarOpen] = useState(true);
 
     useTheme(auth.preferences?.theme ?? 'system');
 
+    useEffect(() => {
+        try {
+            if (localStorage.getItem(SIDEBAR_KEY) === 'closed') setSidebarOpen(false);
+        } catch {
+            // Private browsing can block storage.
+        }
+    }, []);
+
+    const toggleSidebar = () => {
+        setSidebarOpen((open) => {
+            const next = !open;
+            try {
+                localStorage.setItem(SIDEBAR_KEY, next ? 'open' : 'closed');
+            } catch {
+                // Ignore storage errors.
+            }
+            return next;
+        });
+    };
+
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'b') {
+                event.preventDefault();
+                toggleSidebar();
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, []);
+
     return (
-        <div className="min-h-screen bg-zinc-50/60 dark:bg-zinc-950">
-            {features.maintenance_banner === true && (
-                <Explain id="layout.banner">
-                    <div className="flex items-center justify-center gap-2 bg-amber-400 px-4 py-2 text-sm font-medium text-amber-950">
-                        <Megaphone className="size-4" /> Scheduled maintenance tonight at 22:00 UTC. Expect a few
-                        minutes of downtime.
-                    </div>
-                </Explain>
-            )}
+        <div className="flex min-h-screen bg-sidebar text-foreground">
+            <aside
+                className={cn(
+                    'sticky top-0 hidden h-screen shrink-0 flex-col gap-5 overflow-y-auto px-3 py-3 transition-[width,padding,opacity] duration-200 lg:flex',
+                    sidebarOpen ? 'w-64 opacity-100' : 'w-0 overflow-hidden px-0 opacity-0',
+                )}
+            >
+                <SidebarBrand className="px-2 pt-0.5" />
+                <SidebarBody project={current} />
+            </aside>
 
-            <div className={cn('mx-auto flex gap-6 px-4 py-4 lg:px-6', wide ? 'max-w-none' : 'max-w-[1400px]')}>
-                <aside className="sticky top-4 -mx-2 hidden h-[calc(100vh-2rem)] w-64 shrink-0 flex-col gap-6 overflow-y-auto px-2 pb-2 lg:flex">
-                    <SidebarBrand className="px-2 pt-1" />
-                    <SidebarBody project={current} />
-                </aside>
+            <div className="flex min-w-0 flex-1 flex-col lg:p-2 lg:pl-0">
+                <div className="flex min-h-screen flex-1 flex-col bg-background lg:min-h-0 lg:rounded-xl lg:border lg:shadow-xs">
+                    {features.maintenance_banner === true && (
+                        <Explain id="layout.banner">
+                            <div className="flex items-center justify-center gap-2 bg-amber-400 px-4 py-2 text-xs font-medium text-amber-950 lg:rounded-t-xl">
+                                <Megaphone className="size-3.5 shrink-0" /> Scheduled maintenance tonight at 22:00 UTC.
+                                Expect a few minutes of downtime.
+                            </div>
+                        </Explain>
+                    )}
 
-                <div className="min-w-0 flex-1">
-                    <MobileNav project={current} />
-                    <main data-page-content tabIndex={-1} className="grid grid-cols-1 gap-6 pb-16 outline-none">
+                    <TopBar project={current} sidebarOpen={sidebarOpen} onToggleSidebar={toggleSidebar} />
+
+                    <main
+                        data-page-content
+                        tabIndex={-1}
+                        className={cn(
+                            'mx-auto grid w-full grid-cols-1 gap-6 px-4 py-5 pb-16 outline-none lg:px-8 lg:py-6',
+                            !wide && 'max-w-[1360px]',
+                        )}
+                    >
                         {children}
                     </main>
                 </div>
@@ -98,15 +147,100 @@ function Shell({ children, project: current, wide }: { children: ReactNode; proj
     );
 }
 
-function SidebarBrand({ className }: { className?: string }) {
+function TopBar({
+    project,
+    sidebarOpen,
+    onToggleSidebar,
+}: {
+    project?: string;
+    sidebarOpen: boolean;
+    onToggleSidebar: () => void;
+}) {
+    const { auth, unread } = usePage().props;
+    const [open, setOpen] = useState(false);
+
+    useEffect(() => router.on('navigate', () => setOpen(false)), []);
+
+    return (
+        <header className="flex h-13 shrink-0 items-center justify-between gap-2 border-b px-4 lg:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+                <Sheet open={open} onOpenChange={setOpen}>
+                    <SheetTrigger
+                        render={
+                            <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="-ml-1 lg:hidden"
+                                aria-label="Open navigation"
+                            />
+                        }
+                    >
+                        <Menu className="size-4" />
+                    </SheetTrigger>
+                    <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0 sm:max-w-72">
+                        <SheetHeader className="border-b px-4 py-3.5 pr-12">
+                            <SheetTitle>
+                                <SidebarBrand />
+                            </SheetTitle>
+                            <SheetDescription className="sr-only">Main navigation</SheetDescription>
+                        </SheetHeader>
+                        <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3">
+                            <SidebarBody project={project} />
+                        </div>
+                    </SheetContent>
+                </Sheet>
+
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="-ml-1 hidden lg:inline-flex"
+                    onClick={onToggleSidebar}
+                    aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                    title="Toggle sidebar (⌘B)"
+                >
+                    <PanelLeft className="size-4" />
+                </Button>
+
+                <div className="lg:hidden">
+                    <SidebarBrand compact />
+                </div>
+
+                <span className="hidden items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-xs font-medium text-orange-800 lg:inline-flex dark:border-orange-900 dark:bg-orange-950/60 dark:text-orange-300">
+                    <span className="size-1.5 rounded-full bg-orange-500" />
+                    Laravel for Rust
+                </span>
+            </div>
+
+            {auth.user && (
+                <PageLink
+                    href="/notifications"
+                    aria-label={unread ? `Inbox (${unread} unread)` : 'Inbox'}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
+                >
+                    <Bell className="size-4" />
+                    <UnreadBadge count={unread} />
+                </PageLink>
+            )}
+        </header>
+    );
+}
+
+function SidebarBrand({ className, compact = false }: { className?: string; compact?: boolean }) {
     const { auth, name } = usePage().props;
 
     return (
-        <Link href={auth.user ? '/dashboard' : '/'} className={cn('flex items-center gap-2', className)}>
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-500 text-sm font-bold text-white shadow">
-                ⚓
+        <Link href={auth.user ? '/dashboard' : '/'} className={cn('flex items-center gap-2.5', className)}>
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-orange-600 text-white shadow-xs dark:bg-orange-500 dark:text-orange-950">
+                <Anchor className="size-4" />
             </span>
-            <span className="truncate text-lg font-semibold tracking-tight">{name}</span>
+            <span className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-sm leading-tight font-semibold">{name}</span>
+                {!compact && (
+                    <span className="block truncate text-[11px] leading-tight text-orange-700 dark:text-orange-400">
+                        Laravel for Rust · Rust
+                    </span>
+                )}
+            </span>
         </Link>
     );
 }
@@ -121,6 +255,9 @@ function SidebarBody({ project: current }: { project?: string }) {
                 <nav className="grid gap-0.5">
                     {user ? (
                         <>
+                            <p className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                                Workspace
+                            </p>
                             <NavLink href="/dashboard" icon={LayoutDashboard}>
                                 Dashboard
                             </NavLink>
@@ -150,6 +287,9 @@ function SidebarBody({ project: current }: { project?: string }) {
                             </NavLink>
                         </>
                     )}
+                    <p className="mt-4 px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                        Learn
+                    </p>
                     <NavLink href="/learn" icon={GraduationCap} exact>
                         Learning hub
                     </NavLink>
@@ -190,8 +330,9 @@ function SidebarBody({ project: current }: { project?: string }) {
                             href={`/projects/${project.slug}`}
                             aria-current={project.slug === current ? 'true' : undefined}
                             className={cn(
-                                'flex items-center gap-2 truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent',
-                                project.slug === current && 'bg-accent font-medium',
+                                'flex items-center gap-2 truncate rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent',
+                                project.slug === current &&
+                                    'bg-sidebar-accent font-medium text-sidebar-accent-foreground',
                             )}
                         >
                             <span className={cn('size-2 shrink-0 rounded-full', colorDot[project.color])} />
@@ -201,7 +342,7 @@ function SidebarBody({ project: current }: { project?: string }) {
                 </div>
             )}
 
-            <div className="mt-auto grid gap-2">
+            <div className="mt-auto grid gap-2 pt-2">
                 <LearningToggle />
                 {user && (
                     <Explain id="layout.shared">
@@ -254,12 +395,12 @@ function NavLink({
             href={href}
             className={cn(
                 // Inertia sets `data-loading` on the link while its visit runs.
-                'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-zinc-600 transition hover:bg-accent hover:text-foreground data-loading:animate-pulse dark:text-zinc-400',
+                'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-sidebar-foreground/75 transition hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-loading:animate-pulse dark:text-zinc-400',
                 active &&
-                    'bg-white font-medium text-foreground shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-800',
+                    'bg-background font-medium text-foreground shadow-xs ring-1 ring-orange-200 dark:bg-zinc-900 dark:ring-orange-900/70',
             )}
         >
-            <Icon className="size-4" />
+            <Icon className={cn('size-4', active && 'text-orange-600 dark:text-orange-400')} />
             <span className="flex-1">{children}</span>
             {badge}
         </PageLink>
@@ -274,15 +415,15 @@ function LessonLinks() {
     if (path !== '/rust' && !path.startsWith('/rust/')) return null;
 
     return (
-        <ol className="mb-1 ml-4 grid gap-0.5 border-l pl-2">
+        <ol className="mb-1 ml-4 grid gap-0.5 border-l border-orange-200/80 pl-2 dark:border-orange-900/60">
             {Object.entries(outline).map(([id, title], index) => (
                 <li key={id}>
                     <PageLink
                         href={lessonUrl(id)}
                         aria-current={path === lessonUrl(id) ? 'page' : undefined}
                         className={cn(
-                            'flex items-center gap-2 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground',
-                            path === lessonUrl(id) && 'bg-accent font-medium text-foreground',
+                            'flex items-center gap-2 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
+                            path === lessonUrl(id) && 'bg-sidebar-accent font-medium text-foreground',
                         )}
                     >
                         <span className="tabular-nums">{index + 1}</span>
@@ -296,8 +437,8 @@ function LessonLinks() {
                     href="/rust/tours"
                     aria-current={path === '/rust/tours' ? 'page' : undefined}
                     className={cn(
-                        'block rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground',
-                        path === '/rust/tours' && 'bg-accent font-medium text-foreground',
+                        'block rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
+                        path === '/rust/tours' && 'bg-sidebar-accent font-medium text-foreground',
                     )}
                 >
                     Code tours
@@ -308,8 +449,8 @@ function LessonLinks() {
                     href="/rust/reference"
                     aria-current={path === '/rust/reference' ? 'page' : undefined}
                     className={cn(
-                        'block rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground',
-                        path === '/rust/reference' && 'bg-accent font-medium text-foreground',
+                        'block rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
+                        path === '/rust/reference' && 'bg-sidebar-accent font-medium text-foreground',
                     )}
                 >
                     Reference
@@ -324,7 +465,7 @@ function UnreadBadge({ count }: { count?: number }) {
 
     return (
         <Explain id="layout.unread" inline>
-            <span className="rounded-full bg-violet-600 px-1.5 text-[10px] font-semibold text-white tabular-nums">
+            <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground tabular-nums">
                 {count}
             </span>
         </Explain>
@@ -340,11 +481,11 @@ function LearningToggle() {
                 className={cn(
                     'flex w-full cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors',
                     enabled
-                        ? 'border-violet-300 bg-violet-50 text-violet-800 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200'
+                        ? 'border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-800 dark:bg-orange-950/70 dark:text-orange-200'
                         : 'bg-card hover:bg-accent',
                 )}
             >
-                <GraduationCap className="size-4" />
+                <GraduationCap className="size-4 shrink-0" />
                 <span className="flex-1">
                     <span className="block font-medium">Learning mode</span>
                     <span className="block text-xs opacity-70">
@@ -354,48 +495,6 @@ function LearningToggle() {
                 <Switch checked={enabled} onCheckedChange={toggle} aria-label="Learning mode" />
             </label>
         </Explain>
-    );
-}
-
-function MobileNav({ project }: { project?: string }) {
-    const { auth, unread } = usePage().props;
-    const [open, setOpen] = useState(false);
-
-    useEffect(() => router.on('navigate', () => setOpen(false)), []);
-
-    return (
-        <header className="mb-4 flex items-center justify-between gap-2 border-b pb-3 lg:hidden">
-            <div className="flex min-w-0 items-center gap-2.5">
-                <Sheet open={open} onOpenChange={setOpen}>
-                    <SheetTrigger render={<Button variant="outline" size="icon-sm" aria-label="Open navigation" />}>
-                        <Menu />
-                    </SheetTrigger>
-                    <SheetContent side="left" className="w-72 gap-0 p-0 sm:max-w-72">
-                        <SheetHeader className="border-b px-4 py-4 pr-12">
-                            <SheetTitle>
-                                <SidebarBrand />
-                            </SheetTitle>
-                            <SheetDescription className="sr-only">Main navigation</SheetDescription>
-                        </SheetHeader>
-                        <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">
-                            <SidebarBody project={project} />
-                        </div>
-                    </SheetContent>
-                </Sheet>
-                <SidebarBrand className="min-w-0" />
-            </div>
-
-            {auth.user && (
-                <PageLink
-                    href="/notifications"
-                    aria-label={unread ? `Inbox (${unread} unread)` : 'Inbox'}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-                >
-                    <Bell className="size-4" />
-                    <UnreadBadge count={unread} />
-                </PageLink>
-            )}
-        </header>
     );
 }
 

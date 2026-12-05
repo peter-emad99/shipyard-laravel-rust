@@ -1,39 +1,39 @@
 defaults:
-  autorestart: on-failure
-  stop: SIGTERM
+    autorestart: on-failure
+    stop: SIGTERM
 
 tasks:
-  server:
-    label: "Server (:8004)"
-    cmd: ["npm", "run", "dev:server"]
-    autostart: true
+    server:
+        label: 'Server (:8004)'
+        cmd: ['npm', 'run', 'dev:server']
+        autostart: true
 
-  queue:
-    label: "Queue (watch)"
-    cmd: ["npm", "run", "dev:queue"]
-    autostart: true
+    queue:
+        label: 'Queue (watch)'
+        cmd: ['npm', 'run', 'dev:queue']
+        autostart: true
 
-  reverb:
-    label: "Reverb (:8084)"
-    cmd: ["npm", "run", "dev:reverb"]
-    autostart: true
+    reverb:
+        label: 'Reverb (:8084)'
+        cmd: ['npm', 'run', 'dev:reverb']
+        autostart: true
 
-  schedule:
-    label: "Schedule"
-    cmd: ["npm", "run", "dev:schedule"]
-    autostart: true
+    schedule:
+        label: 'Schedule'
+        cmd: ['npm', 'run', 'dev:schedule']
+        autostart: true
 
-  vite:
-    label: "Vite"
-    cmd: ["npm", "run", "dev:vite"]
-    autostart: true
+    vite:
+        label: 'Vite'
+        cmd: ['npm', 'run', 'dev:vite']
+        autostart: true
 
-  dev:
-    label: "Dev (All)"
-    cmd: ["npm", "run", "dev"]
-    autostart: false
+    dev:
+        label: 'Dev (All)'
+        cmd: ['npm', 'run', 'dev']
+        autostart: false
 
-  laravel-dev:
-    label: "Laravel Dev"
-    cmd: ["laravel", "dev"]
-    autostart: false
+    laravel-dev:
+        label: 'Laravel Dev'
+        cmd: ['laravel', 'dev']
+        autostart: false
